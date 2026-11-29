@@ -4,7 +4,7 @@
 
 -- Academic structure
 
-CREATE TABLE departments (
+CREATE TABLE IF EXISTS departments (
     department_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_code TEXT NOT NULL UNIQUE,
     department_name TEXT NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE departments (
 
 
 
-CREATE TABLE user_account (
+CREATE TABLE IF NOT EXISTS user_account (
     user_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username TEXT NOT NULL UNIQUE,
     email TEXT NOT NULL UNIQUE,
@@ -31,7 +31,7 @@ CREATE TABLE user_account (
     CONSTRAINT password_hash_not_blank CHECK (password_hash ~ '\S')
 );
 
-CREATE TABLE program (
+CREATE TABLE IF NOT EXISTS program (
     program_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES departments (department_id),
     program_code TEXT NOT NULL UNIQUE,
@@ -44,7 +44,7 @@ CREATE TABLE program (
     CONSTRAINT program_name_not_blank CHECK (name ~ '\S')
 );
 
-CREATE TABLE subject (
+CREATE TABLE IF NOT EXISTS subject (
     subject_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES departments (department_id),
     code TEXT NOT NULL UNIQUE,
@@ -56,7 +56,7 @@ CREATE TABLE subject (
     CONSTRAINT subject_title_not_blank CHECK (title ~ '\S')
 );
 
-CREATE TABLE semester (
+CREATE TABLE IF NOT EXISTS semester (
     semester_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     semester_no INTEGER NOT NULL CHECK (semester_no BETWEEN 1 AND 8),
     start_date DATE NOT NULL,
@@ -74,7 +74,7 @@ CREATE TABLE semester (
     UNIQUE (semester_no, term_year)
 );
 
-CREATE TABLE section (
+CREATE TABLE IF NOT EXISTS section (
     section_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     subject_id INTEGER NOT NULL REFERENCES subject (subject_id),
     semester_id INTEGER NOT NULL REFERENCES semester (semester_id),
@@ -92,7 +92,7 @@ CREATE TABLE section (
     )
 );
 
-CREATE TABLE program_curriculum (
+CREATE TABLE IF NOT EXISTS program_curriculum (
     program_curriculum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     program_id INTEGER NOT NULL REFERENCES program (program_id),
     subject_id INTEGER NOT NULL REFERENCES subject (subject_id),
@@ -100,7 +100,7 @@ CREATE TABLE program_curriculum (
     UNIQUE (program_id, subject_id)
 );
 
-CREATE TABLE enrolment (
+CREATE TABLE IF NOT EXISTS enrolment (
     enrolment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
     student_id INTEGER NOT NULL REFERENCES user_account (user_id),
@@ -108,7 +108,7 @@ CREATE TABLE enrolment (
     UNIQUE (section_id, student_id)
 );
 
-CREATE TABLE teacher_section (
+CREATE TABLE IF NOT EXISTS teacher_section (
     teacher_section_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
     teacher_id INTEGER NOT NULL REFERENCES user_account (user_id),
