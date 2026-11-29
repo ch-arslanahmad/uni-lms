@@ -8,8 +8,13 @@ CREATE TABLE departments (
     department_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_code TEXT NOT NULL UNIQUE,
     department_name TEXT NOT NULL,
-    name_code TEXT NOT NULL UNIQUE
+    name_code TEXT NOT NULL UNIQUE,
+    CONSTRAINT department_code_not_blank CHECK (department_code ~ '\S'),
+    CONSTRAINT department_name_not_blank CHECK (department_name ~ '\S'),
+    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S')
 );
+
+
 
 CREATE TABLE user_account (
     user_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -19,7 +24,11 @@ CREATE TABLE user_account (
     global_role TEXT NOT NULL CHECK (global_role IN ('student', 'teacher', 'admin')),
     password_hash TEXT NOT NULL,
     is_active BOOLEAN NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT username_not_blank CHECK (username ~ '\S'),
+    CONSTRAINT email_not_blank CHECK (email ~ '\S'),
+    CONSTRAINT full_name_not_blank CHECK (full_name ~ '\S'),
+    CONSTRAINT password_hash_not_blank CHECK (password_hash ~ '\S')
 );
 
 CREATE TABLE program (
@@ -30,7 +39,9 @@ CREATE TABLE program (
     name TEXT NOT NULL,
     duration_years INTEGER NOT NULL CHECK (duration_years > 0),
     total_semesters INTEGER NOT NULL DEFAULT 8 CHECK (total_semesters = 8),
-    -- add constraint to not allow empty values
+    CONSTRAINT program_code_not_blank CHECK (program_code ~ '\S'),
+    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
+    CONSTRAINT program_name_not_blank CHECK (name ~ '\S')
 );
 
 CREATE TABLE subject (
@@ -40,7 +51,9 @@ CREATE TABLE subject (
     name_code TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
     credit_hours INTEGER NOT NULL CHECK (credit_hours > 0),
-    -- add constraint to not allow empty values
+    CONSTRAINT subject_code_not_blank CHECK (code ~ '\S'),
+    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
+    CONSTRAINT subject_title_not_blank CHECK (title ~ '\S')
 );
 
 CREATE TABLE semester (
@@ -71,6 +84,8 @@ CREATE TABLE section (
     results_published_at TIMESTAMPTZ,
     published_by INTEGER REFERENCES user_account (user_id),
     UNIQUE (semester_id, subject_id, code),
+    CONSTRAINT section_code_not_blank CHECK (code ~ '\S'),
+    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
     CONSTRAINT result_must_have_valid_date_publisher CHECK (
         (results_published_at IS NULL AND published_by IS NULL)
         OR (results_published_at IS NOT NULL AND published_by IS NOT NULL)
