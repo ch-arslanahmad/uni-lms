@@ -8,10 +8,8 @@ CREATE TABLE IF EXISTS departments (
     department_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_code TEXT NOT NULL UNIQUE,
     department_name TEXT NOT NULL,
-    name_code TEXT NOT NULL UNIQUE,
     CONSTRAINT department_code_not_blank CHECK (department_code ~ '\S'),
-    CONSTRAINT department_name_not_blank CHECK (department_name ~ '\S'),
-    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S')
+    CONSTRAINT department_name_not_blank CHECK (department_name ~ '\S')
 );
 
 
