@@ -4,14 +4,13 @@
 
 -- Academic structure
 
-CREATE TABLE IF EXISTS departments (
+CREATE TABLE IF NOT EXISTS departments (
     department_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_code TEXT NOT NULL UNIQUE,
     department_name TEXT NOT NULL,
     CONSTRAINT department_code_not_blank CHECK (department_code ~ '\S'),
     CONSTRAINT department_name_not_blank CHECK (department_name ~ '\S')
 );
-
 
 
 CREATE TABLE IF NOT EXISTS user_account (
@@ -21,7 +20,7 @@ CREATE TABLE IF NOT EXISTS user_account (
     full_name TEXT NOT NULL,
     global_role TEXT NOT NULL CHECK (global_role IN ('student', 'teacher', 'admin')),
     password_hash TEXT NOT NULL,
-    is_active BOOLEAN NOT NULL,
+    disabled BOOLEAN NOT NULL, -- account is disabled or not
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT username_not_blank CHECK (username ~ '\S'),
     CONSTRAINT email_not_blank CHECK (email ~ '\S'),
@@ -33,30 +32,27 @@ CREATE TABLE IF NOT EXISTS program (
     program_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES departments (department_id),
     program_code TEXT NOT NULL UNIQUE,
-    name_code TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
+    program_type TEXT NOT NULL CHECK (program_type IN ('bs', 'ms', 'mphil', 'phd')),
     duration_years INTEGER NOT NULL CHECK (duration_years > 0),
-    total_semesters INTEGER NOT NULL DEFAULT 8 CHECK (total_semesters = 8),
+    total_semesters INTEGER NOT NULL DEFAULT 8 CHECK (total_semesters = 2 * duration_years),
     CONSTRAINT program_code_not_blank CHECK (program_code ~ '\S'),
-    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
     CONSTRAINT program_name_not_blank CHECK (name ~ '\S')
 );
 
 CREATE TABLE IF NOT EXISTS subject (
     subject_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES departments (department_id),
-    code TEXT NOT NULL UNIQUE,
-    name_code TEXT NOT NULL UNIQUE,
+    subject_code TEXT NOT NULL UNIQUE,
     title TEXT NOT NULL,
     credit_hours INTEGER NOT NULL CHECK (credit_hours > 0),
-    CONSTRAINT subject_code_not_blank CHECK (code ~ '\S'),
-    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
+    CONSTRAINT subject_code_not_blank CHECK (subject_code ~ '\S'),
     CONSTRAINT subject_title_not_blank CHECK (title ~ '\S')
 );
 
 CREATE TABLE IF NOT EXISTS semester (
     semester_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    semester_no INTEGER NOT NULL CHECK (semester_no BETWEEN 1 AND 8),
+    semester_no INTEGER NOT NULL CHECK (semester_no BETWEEN 1 AND 12),
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     is_active BOOLEAN NOT NULL,
@@ -77,13 +73,11 @@ CREATE TABLE IF NOT EXISTS section (
     subject_id INTEGER NOT NULL REFERENCES subject (subject_id),
     semester_id INTEGER NOT NULL REFERENCES semester (semester_id),
     program_id INTEGER NOT NULL REFERENCES program (program_id),
-    code TEXT NOT NULL,
-    name_code TEXT NOT NULL UNIQUE,
+    section_code TEXT NOT NULL,
     results_published_at TIMESTAMPTZ,
     published_by INTEGER REFERENCES user_account (user_id),
-    UNIQUE (semester_id, subject_id, code),
-    CONSTRAINT section_code_not_blank CHECK (code ~ '\S'),
-    CONSTRAINT name_code_not_blank CHECK (name_code ~ '\S'),
+    UNIQUE (semester_id, subject_id, section_code),
+    CONSTRAINT section_code_not_blank CHECK (section_code ~ '\S'),
     CONSTRAINT result_must_have_valid_date_publisher CHECK (
         (results_published_at IS NULL AND published_by IS NULL)
         OR (results_published_at IS NOT NULL AND published_by IS NOT NULL)
@@ -94,12 +88,12 @@ CREATE TABLE IF NOT EXISTS program_curriculum (
     program_curriculum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     program_id INTEGER NOT NULL REFERENCES program (program_id),
     subject_id INTEGER NOT NULL REFERENCES subject (subject_id),
-    program_semester_no INTEGER NOT NULL CHECK (program_semester_no BETWEEN 1 AND 8),
+    program_semester_no INTEGER NOT NULL CHECK (program_semester_no BETWEEN 1 AND 12),
     UNIQUE (program_id, subject_id)
 );
 
-CREATE TABLE IF NOT EXISTS enrolment (
-    enrolment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS enrollment (
+    enrollment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
     student_id INTEGER NOT NULL REFERENCES user_account (user_id),
     enrolled_at TIMESTAMPTZ NOT NULL,
@@ -114,4 +108,3 @@ CREATE TABLE IF NOT EXISTS teacher_section (
     assigned_at TIMESTAMPTZ NOT NULL,
     UNIQUE (section_id, teacher_id)
 );
-
