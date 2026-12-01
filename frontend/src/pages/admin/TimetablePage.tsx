@@ -57,12 +57,16 @@ export default function TimetablePage() {
   const [semester, setSemester] = useState("5");
   const [section, setSection] = useState("A");
 
+  const totalSemesters = programs.find((p) => p.code === prog)?.totalSemesters ?? 8;
+  const semesterOptions = Array.from({ length: totalSemesters }, (_, i) => String(i + 1));
+  const activeSemester = String(Math.min(Number(semester), totalSemesters));
+
   // Datesheet search & filter
   const [datesheetSearch, setDatesheetSearch] = useState("");
   const [examTypeFilter, setExamTypeFilter] = useState("ALL");
 
   // Slots come from the shared store, filtered to the selected class.
-  const classCode = `${prog}-${semester}${section}`;
+  const classCode = `${prog}-${activeSemester}${section}`;
   const slots = useMemo(
     () => store.scheduleSlots.filter((s) => s.sectionCode === classCode),
     [store.scheduleSlots, classCode],
@@ -73,12 +77,12 @@ export default function TimetablePage() {
   const subjectOptions = useMemo(() => {
     const curriculumCodes = new Set(
       store.programCurriculums
-        .filter((c) => c.programCode === prog && c.semesterNumber === Number(semester))
+        .filter((c) => c.programCode === prog && c.semesterNumber === Number(activeSemester))
         .map((c) => c.subjectCode),
     );
     slots.forEach((s) => curriculumCodes.add(s.subjectCode));
     return store.subjects.filter((s) => curriculumCodes.has(s.code));
-  }, [store.programCurriculums, store.subjects, prog, semester, slots]);
+  }, [store.programCurriculums, store.subjects, prog, activeSemester, slots]);
 
   // Modal State
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -253,8 +257,8 @@ export default function TimetablePage() {
                     <div className="flex items-center gap-1.5 font-medium">
                       <span className="text-muted-foreground text-xs">Semester:</span>
                       <FilterDropdown
-                        filters={["1", "2", "3", "4", "5", "6", "7", "8"]}
-                        value={semester}
+                        filters={semesterOptions}
+                        value={activeSemester}
                         onChange={setSemester}
                       />
                     </div>

@@ -47,8 +47,8 @@ export function CurriculumRoadmap({
 
   const currentProgObj: ProgramRow | undefined = programs.find((p) => p.code === prog);
 
-  // Active / current semester (Sem 5 default)
-  const currentSemesterNum = 5;
+  // Active / current semester (Sem 5 default, clamped for shorter programs)
+  const currentSemesterNum = Math.min(5, currentProgObj?.totalSemesters ?? 8);
 
   const [expandedSems, setExpandedSems] = useState<Record<number, boolean>>({
     [currentSemesterNum]: true,
@@ -161,7 +161,7 @@ export function CurriculumRoadmap({
           highlight
           label="Active Program"
           value={prog}
-          description={`${currentProgObj?.durationYears}Y (${programSummary.totalSemesters} Sem)`}
+          description={`${currentProgObj?.programType.toUpperCase() ?? "—"} · ${currentProgObj?.durationYears}Y (${programSummary.totalSemesters} Sem)`}
         />
         <StatMetric
           label="Subjects"

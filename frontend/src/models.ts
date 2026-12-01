@@ -68,11 +68,14 @@ export interface DepartmentRow {
   students: number;
 }
 
+export type ProgramType = "bs" | "ms" | "mphil" | "phd";
+
 export interface ProgramRow {
   id: number;
   departmentCode: string;
   code: string;
   name: string;
+  programType: ProgramType;
   durationYears: number;
   totalSemesters: number;
 }
@@ -121,10 +124,10 @@ export const users: UserRow[] = rawUsers.map((user) => ({
 export const departments: DepartmentRow[] = rawDepartments;
 
 export const programs: ProgramRow[] = [
-  { id: 1, departmentCode: "CS", code: "BSCS", name: "BS Computer Science", durationYears: 4, totalSemesters: 8 },
-  { id: 2, departmentCode: "CS", code: "BSSE", name: "BS Software Engineering", durationYears: 4, totalSemesters: 8 },
-  { id: 3, departmentCode: "EE", code: "BSEE", name: "BS Electrical Engineering", durationYears: 4, totalSemesters: 8 },
-  { id: 4, departmentCode: "ME", code: "BSME", name: "BS Mechanical Engineering", durationYears: 4, totalSemesters: 8 },
+  { id: 1, departmentCode: "CS", code: "BSCS", name: "BS Computer Science", programType: "bs", durationYears: 4, totalSemesters: 8 },
+  { id: 2, departmentCode: "CS", code: "BSSE", name: "BS Software Engineering", programType: "bs", durationYears: 4, totalSemesters: 8 },
+  { id: 3, departmentCode: "EE", code: "BSEE", name: "BS Electrical Engineering", programType: "bs", durationYears: 4, totalSemesters: 8 },
+  { id: 4, departmentCode: "ME", code: "BSME", name: "BS Mechanical Engineering", programType: "bs", durationYears: 4, totalSemesters: 8 },
 ];
 
 export const subjects: SubjectRow[] = [
