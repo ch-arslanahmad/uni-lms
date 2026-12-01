@@ -12,26 +12,33 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface DepartmentMapper {
-
     @Select("SELECT * FROM departments ORDER BY department_id")
     List<Department> findAll();
 
     @Select("SELECT * FROM departments WHERE department_id = #{departmentId}")
     Department findById(@Param("departmentId") Long departmentId);
 
-    @Insert("""
-            INSERT INTO departments (department_code, department_name)
-            VALUES (#{departmentCode}, #{departmentName})
-            """)
-    @Options(useGeneratedKeys = true, keyProperty = "departmentId", keyColumn = "department_id")
+    @Insert(
+        """
+        INSERT INTO departments (department_code, department_name)
+        VALUES (#{departmentCode}, #{departmentName})
+        """
+    )
+    @Options(
+        useGeneratedKeys = true,
+        keyProperty = "departmentId",
+        keyColumn = "department_id"
+    )
     int insert(Department department);
 
-    @Update("""
-            UPDATE departments
-            SET department_code = #{departmentCode},
-                department_name = #{departmentName}
-            WHERE department_id = #{departmentId}
-            """)
+    @Update(
+        """
+        UPDATE departments
+        SET department_code = #{departmentCode},
+            department_name = #{departmentName}
+        WHERE department_id = #{departmentId}
+        """
+    )
     int update(Department department);
 
     @Delete("DELETE FROM departments WHERE department_id = #{departmentId}")
