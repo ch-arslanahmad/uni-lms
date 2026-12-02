@@ -1,0 +1,241 @@
+package com.unilms.backend.dto;
+
+import com.unilms.backend.model.Department;
+import com.unilms.backend.model.Enrollment;
+import com.unilms.backend.model.Program;
+import com.unilms.backend.model.ProgramCurriculum;
+import com.unilms.backend.model.Section;
+import com.unilms.backend.model.Semester;
+import com.unilms.backend.model.Subject;
+import com.unilms.backend.model.TeacherSection;
+import com.unilms.backend.model.UserAccount;
+import com.unilms.backend.model.generated.DepartmentWrite;
+import com.unilms.backend.model.generated.EnrollmentWrite;
+import com.unilms.backend.model.generated.ProgramCurriculumWrite;
+import com.unilms.backend.model.generated.ProgramWrite;
+import com.unilms.backend.model.generated.Role;
+import com.unilms.backend.model.generated.SectionWrite;
+import com.unilms.backend.model.generated.SemesterWrite;
+import com.unilms.backend.model.generated.SubjectWrite;
+import com.unilms.backend.model.generated.TeacherSectionWrite;
+import com.unilms.backend.model.generated.UserAccountWrite;
+import org.springframework.stereotype.Component;
+
+@Component
+public class DtoMapper {
+
+    public Department toModel(DepartmentWrite w) {
+        var m = new Department();
+        m.setDepartmentCode(w.getDepartmentCode());
+        m.setDepartmentName(w.getDepartmentName());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Department toDto(Department m) {
+        var d = new com.unilms.backend.model.generated.Department();
+        d.setDepartmentId(m.getDepartmentId());
+        d.setDepartmentCode(m.getDepartmentCode());
+        d.setDepartmentName(m.getDepartmentName());
+        d.setCourseCount(m.getCourseCount());
+        d.setTeacherCount(m.getTeacherCount());
+        d.setStudentCount(m.getStudentCount());
+        return d;
+    }
+
+    public UserAccount.Role toModelRole(Role r) {
+        return r == null ? null : UserAccount.Role.fromValue(r.getValue());
+    }
+
+    public Role toDtoRole(UserAccount.Role r) {
+        return r == null ? null : Role.fromValue(r.toValue());
+    }
+
+    public UserAccount toModel(UserAccountWrite w) {
+        var m = new UserAccount();
+        m.setDepartmentId(w.getDepartmentId());
+        m.setUsername(w.getUsername());
+        m.setEmail(w.getEmail());
+        m.setFullName(w.getFullName());
+        m.setGlobalRole(toModelRole(w.getGlobalRole()));
+        m.setPasswordHash(w.getPasswordHash());
+        m.setDisabled(w.getDisabled());
+        m.setCreatedAt(w.getCreatedAt());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.UserAccount toDto(UserAccount m) {
+        if (m == null) {
+            return null;
+        }
+        var d = new com.unilms.backend.model.generated.UserAccount();
+        d.setUserId(m.getUserId());
+        d.setDepartmentId(m.getDepartmentId());
+        d.setUsername(m.getUsername());
+        d.setEmail(m.getEmail());
+        d.setFullName(m.getFullName());
+        d.setGlobalRole(toDtoRole(m.getGlobalRole()));
+        d.setDisabled(m.getDisabled());
+        d.setCreatedAt(m.getCreatedAt());
+        d.setDepartmentName(m.getDepartmentName());
+        return d;
+    }
+
+    public Program toModel(ProgramWrite w) {
+        var m = new Program();
+        m.setDepartmentId(w.getDepartmentId());
+        m.setProgramCode(w.getProgramCode());
+        m.setProgramType(w.getProgramType());
+        m.setName(w.getName());
+        m.setDurationYears(w.getDurationYears());
+        m.setTotalSemesters(w.getTotalSemesters());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Program toDto(Program m) {
+        var d = new com.unilms.backend.model.generated.Program();
+        d.setProgramId(m.getProgramId());
+        d.setDepartmentId(m.getDepartmentId());
+        d.setProgramCode(m.getProgramCode());
+        d.setProgramType(m.getProgramType());
+        d.setName(m.getName());
+        d.setDurationYears(m.getDurationYears());
+        d.setTotalSemesters(m.getTotalSemesters());
+        return d;
+    }
+
+    public Subject toModel(SubjectWrite w) {
+        var m = new Subject();
+        m.setDepartmentId(w.getDepartmentId());
+        m.setCode(w.getCode());
+        m.setTitle(w.getTitle());
+        m.setCreditHours(w.getCreditHours());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Subject toDto(Subject m) {
+        var d = new com.unilms.backend.model.generated.Subject();
+        d.setSubjectId(m.getSubjectId());
+        d.setDepartmentId(m.getDepartmentId());
+        d.setCode(m.getCode());
+        d.setTitle(m.getTitle());
+        d.setCreditHours(m.getCreditHours());
+        d.setDepartmentCode(m.getDepartmentCode());
+        return d;
+    }
+
+    public ProgramCurriculum toModel(ProgramCurriculumWrite w) {
+        var m = new ProgramCurriculum();
+        m.setProgramId(w.getProgramId());
+        m.setSubjectId(w.getSubjectId());
+        m.setProgramSemesterNo(w.getProgramSemesterNo());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.ProgramCurriculum toDto(ProgramCurriculum m) {
+        var d = new com.unilms.backend.model.generated.ProgramCurriculum();
+        d.setProgramCurriculumId(m.getProgramCurriculumId());
+        d.setProgramId(m.getProgramId());
+        d.setSubjectId(m.getSubjectId());
+        d.setProgramSemesterNo(m.getProgramSemesterNo());
+        d.setSubjectCode(m.getSubjectCode());
+        d.setSubjectTitle(m.getSubjectTitle());
+        d.setCreditHours(m.getCreditHours());
+        return d;
+    }
+
+    public Semester toModel(SemesterWrite w) {
+        var m = new Semester();
+        m.setSemesterNo(w.getSemesterNo());
+        m.setStartDate(w.getStartDate());
+        m.setEndDate(w.getEndDate());
+        m.setIsCurrent(w.getIsCurrent());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Semester toDto(Semester m) {
+        var d = new com.unilms.backend.model.generated.Semester();
+        d.setSemesterId(m.getSemesterId());
+        d.setSemesterNo(m.getSemesterNo());
+        d.setStartDate(m.getStartDate());
+        d.setEndDate(m.getEndDate());
+        d.setIsCurrent(m.getIsCurrent());
+        d.setTermYear(m.getTermYear());
+        return d;
+    }
+
+    public Section toModel(SectionWrite w) {
+        var m = new Section();
+        m.setSubjectId(w.getSubjectId());
+        m.setSemesterId(w.getSemesterId());
+        m.setProgramId(w.getProgramId());
+        m.setSectionCode(w.getSectionCode());
+        m.setResultsPublishedAt(w.getResultsPublishedAt());
+        m.setPublishedBy(w.getPublishedBy());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Section toDto(Section m) {
+        if (m == null) {
+            return null;
+        }
+        var d = new com.unilms.backend.model.generated.Section();
+        d.setSectionId(m.getSectionId());
+        d.setSubjectId(m.getSubjectId());
+        d.setSemesterId(m.getSemesterId());
+        d.setProgramId(m.getProgramId());
+        d.setSectionCode(m.getSectionCode());
+        d.setSubjectCode(m.getSubjectCode());
+        d.setSubjectTitle(m.getSubjectTitle());
+        d.setProgramCode(m.getProgramCode());
+        d.setTermName(m.getTermName());
+        d.setTeacherName(m.getTeacherName());
+        d.setEnrolledCount(m.getEnrolledCount());
+        d.setResultsPublishedAt(m.getResultsPublishedAt());
+        d.setPublishedBy(m.getPublishedBy());
+        return d;
+    }
+
+    public TeacherSection toModel(TeacherSectionWrite w) {
+        var m = new TeacherSection();
+        m.setSectionId(w.getSectionId());
+        m.setTeacherId(w.getTeacherId());
+        m.setAssignedBy(w.getAssignedBy());
+        m.setAssignedAt(w.getAssignedAt());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.TeacherSection toDto(TeacherSection m) {
+        var d = new com.unilms.backend.model.generated.TeacherSection();
+        d.setTeacherSectionId(m.getTeacherSectionId());
+        d.setSectionId(m.getSectionId());
+        d.setTeacherId(m.getTeacherId());
+        d.setAssignedBy(m.getAssignedBy());
+        d.setAssignedAt(m.getAssignedAt());
+        return d;
+    }
+
+    public Enrollment toModel(EnrollmentWrite w) {
+        var m = new Enrollment();
+        m.setSectionId(w.getSectionId());
+        m.setStudentId(w.getStudentId());
+        m.setEnrolledAt(w.getEnrolledAt());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Enrollment toDto(Enrollment m) {
+        var d = new com.unilms.backend.model.generated.Enrollment();
+        d.setEnrollmentId(m.getEnrollmentId());
+        d.setSectionId(m.getSectionId());
+        d.setStudentId(m.getStudentId());
+        d.setEnrolledAt(m.getEnrolledAt());
+        d.setSection(toDto(m.getSection()));
+        d.setStudent(toDto(m.getStudent()));
+        d.setTermName(m.getTermName());
+        d.setTeacherName(m.getTeacherName());
+        d.setSubjectCode(m.getSubjectCode());
+        d.setSubjectTitle(m.getSubjectTitle());
+        d.setCreditHours(m.getCreditHours());
+        d.setSemesterNo(m.getSemesterNo());
+        return d;
+    }
+}
