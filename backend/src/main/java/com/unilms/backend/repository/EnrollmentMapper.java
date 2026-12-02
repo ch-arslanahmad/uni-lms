@@ -14,30 +14,37 @@ public interface EnrollmentMapper {
     String selectQuery = """
         SELECT enrollment_id, enrolled_at,
         student.user_id AS student_user_id, student.username, student.email, student.full_name, student.global_role,
+        dept.department_name,
+        semester.semester_no,
         section.section_id AS section_section_id, section.section_code, section.results_published_at, section.published_by, section.subject_id, section.semester_id, section.program_id FROM enrollment
         INNER JOIN user_account as student ON enrollment.student_id = student.user_id
         INNER JOIN section ON enrollment.section_id = section.section_id
+        LEFT JOIN departments dept ON dept.department_id = student.department_id
+        INNER JOIN semester ON section.semester_id = semester.semester_id
         WHERE student.global_role = 'student'
     """;
 
     @Select(
         """
-            SELECT EXISTS (
+        <script>
+        SELECT EXISTS (
             SELECT 1
             FROM enrollment
             WHERE
-
             <choose>
-            <when test="sectionId != null>
-                section_id = #{sectionId}
-            </when>
-            <when test=studentId != null>
-                student_id = #{studentId}
-            <otherwise>
-                1 = 1
-            </othwise
-           </choose>
-        )"""
+                <when test="sectionId != null">
+                    section_id = #{sectionId}
+                </when>
+                <when test="studentId != null">
+                    student_id = #{studentId}
+                </when>
+                <otherwise>
+                    1 = 1
+                </otherwise>
+            </choose>
+        )
+        </script>
+        """
     )
     boolean exists(
         @Param("sectionId") Long sectionId,
@@ -45,29 +52,55 @@ public interface EnrollmentMapper {
     );
 
     // select by student & term
+    // list of the student's courses (My Courses tabs, Results semester filter).
+    // enrollment_id, enrolled_at, student_user_id/username/email/full_name/global_role,
+    // section_section_id/section_code/results_published_at/published_by/subject_id/semester_id/program_id,
+    // subject_code, subject_title, credit_hours, term_name (semester.term_year), teacher_name, semester_no
+    // Tables involved: enrollment, user_account, section, semester, subject, teacher_section
     @Select(
         """
         <script>
             SELECT enrollment_id, enrolled_at,
             student.user_id AS student_user_id, student.username, student.email, student.full_name, student.global_role,
-            section.section_id AS section_section_id, section.section_code, section.results_published_at, section.published_by, section.subject_id, section.semester_id, section.program_id FROM enrollment
+            section.section_id AS section_section_id, section.section_code, section.results_published_at, section.published_by, section.subject_id, section.semester_id, section.program_id,
+            sub.subject_code, sub.title AS subject_title, sub.credit_hours,
+            semester.term_year AS term_name,
+            semester.semester_no AS semester_no,
+            teacher.full_name AS teacher_name
+            FROM enrollment
             INNER JOIN user_account as student ON enrollment.student_id = student.user_id
             INNER JOIN section ON enrollment.section_id = section.section_id
+            INNER JOIN semester ON section.semester_id = semester.semester_id
+            INNER JOIN subject sub ON section.subject_id = sub.subject_id
+            INNER JOIN teacher_section ts ON ts.section_id = section.section_id
+            INNER JOIN user_account teacher ON ts.teacher_id = teacher.user_id
             WHERE student.global_role = 'student'
             <if test="studentId != null">
                 AND student.user_id = #{studentId}
             </if>
-            <if test="semesterId != null">
-                AND section.semester_id = #{semesterId}
+            <if test="termYear != null">
+                AND semester.term_year = #{termYear}
+            </if>
+            <if test="semesterNo != null">
+                AND semester.semester_no = #{semesterNo}
             </if>
         </script>
         """
     )
-    Enrollment getByStudentAndTerm(
+    @ResultMap("enrollmentResult")
+    List<Enrollment> getByStudentAndTerm(
         @Param("studentId") Long studentId,
-        @Param("semesterId") Long semesterId
+        @Param("termYear") String termYear,
+        @Param("semesterNo") Integer semesterNo
     );
 
+    // participants of a section (ClassDetail participants, student CoursePage).
+    // enrollment_id, enrolled_at,
+    // student_user_id, username, email, full_name, global_role, department_name,
+    // semester_no,
+    // section_section_id, section_code, results_published_at, published_by, subject_id, semester_id, program_id
+    // Tables involved: enrollment, user_account, departments, section, semester
+    // NOTE: your SQL must additionally return student.department_name (join departments)
     @Select(
         """
         <script>

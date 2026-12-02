@@ -12,11 +12,34 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface DepartmentMapper {
-    @Select("SELECT * FROM departments ORDER BY department_id")
-    List<Department> findAll();
-
-    @Select("SELECT * FROM departments WHERE department_id = #{departmentId}")
-    Department findById(@Param("departmentId") Long departmentId);
+    // OUTPUT WANTED — one row per department (Admin dashboard top-5, Departments tab).
+    // department_id, department_code, department_name,
+    // course_count (subjects in dept), teacher_count, student_count
+    // Tables involved: departments, subject, user_account
+    // Counts are scalar subqueries (no GROUP BY).
+    //
+    // Note: user_account.department_id is
+    // unseeded → teacher/student counts return 0 until seed fills it.
+    @Select(
+        """
+        <script>
+        SELECT d.department_id, d.department_code, d.department_name,
+               (SELECT COUNT(*) FROM subject sub WHERE sub.department_id = d.department_id) AS course_count,
+               (SELECT COUNT(*) FROM user_account ua WHERE ua.department_id = d.department_id AND ua.global_role = 'teacher') AS teacher_count,
+               (SELECT COUNT(*) FROM user_account ua WHERE ua.department_id = d.department_id AND ua.global_role = 'student') AS student_count
+        FROM departments d
+        <where>
+            <if test="departmentId != null">AND d.department_id = #{departmentId}</if>
+            <if test="code != null">AND d.department_code = #{code}</if>
+        </where>
+        ORDER BY d.department_id
+        </script>
+        """
+    )
+    List<Department> find(
+        @Param("departmentId") Long departmentId,
+        @Param("code") String code
+    );
 
     @Insert(
         """
@@ -42,5 +65,5 @@ public interface DepartmentMapper {
     int update(Department department);
 
     @Delete("DELETE FROM departments WHERE department_id = #{departmentId}")
-    int deleteById(@Param("departmentId") Long departmentId);
+    int delete(@Param("departmentId") Long departmentId);
 }

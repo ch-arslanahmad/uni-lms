@@ -9,7 +9,7 @@
 
         <association property="section" javaType="com.unilms.backend.model.Section">
             <id property="sectionId" column="section_section_id"/>
-            <result property="code" column="section_code"/>
+            <result property="sectionCode" column="section_code"/>
             <result property="subjectId" column="subject_id"/>
             <result property="semesterId" column="semester_id"/>
             <result property="programId" column="program_id"/>
@@ -23,6 +23,8 @@
             <result property="email" column="email"/>
             <result property="fullName" column="full_name"/>
             <result property="globalRole" column="global_role"/>
+            <result property="departmentName" column="department_name"/>
+            <result property="semesterNo" column="semester_no"/>
         </association>
     </resultMap>
 
