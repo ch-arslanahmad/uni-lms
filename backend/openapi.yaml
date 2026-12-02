@@ -1,0 +1,1578 @@
+openapi: 3.0.3
+info:
+  title: Uni-LMS Backend API
+  version: 0.1.0
+  description: >
+    OpenAPI 3.0 specification for the University LMS Spring Boot backend,
+    covering the nine core academic models currently defined in
+    com.unilms.backend.model.
+
+servers:
+  - url: http://localhost:8080
+    description: Local Spring Boot development server
+
+tags:
+  - name: Departments
+    description: Academic departments and aggregate counts
+  - name: Users
+    description: User accounts (student, teacher, admin)
+  - name: Programs
+    description: Degree programs offered by departments
+  - name: Subjects
+    description: Academic subjects / courses
+  - name: ProgramCurriculum
+    description: Mapping of subjects to program semesters
+  - name: Semesters
+    description: Academic terms / semesters
+  - name: Sections
+    description: Course sections per subject, semester, and program
+  - name: TeacherSections
+    description: Teacher assignments to sections
+  - name: Enrollments
+    description: Student enrollments in sections
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/departments:
+    get:
+      tags: [Departments]
+      summary: List departments
+      operationId: listDepartments
+      parameters:
+        - name: departmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: code
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of departments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Department"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Departments]
+      summary: Create a department
+      operationId: createDepartment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWrite"
+      responses:
+        "201":
+          description: Department created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/departments/{departmentId}:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    get:
+      tags: [Departments]
+      summary: Get a department by ID
+      operationId: getDepartment
+      responses:
+        "200":
+          description: Department found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Departments]
+      summary: Update a department
+      operationId: updateDepartment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWrite"
+      responses:
+        "200":
+          description: Department updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Department"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Departments]
+      summary: Delete a department
+      operationId: deleteDepartment
+      responses:
+        "204":
+          description: Department deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/users:
+    get:
+      tags: [Users]
+      summary: List user accounts
+      operationId: listUsers
+      parameters:
+        - name: departmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: globalRole
+          in: query
+          schema:
+            $ref: "#/components/schemas/Role"
+        - name: disabled
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of user accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserAccount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Users]
+      summary: Create a user account
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserAccountWrite"
+      responses:
+        "201":
+          description: User account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/users/{userId}:
+    parameters:
+      - $ref: "#/components/parameters/UserId"
+    get:
+      tags: [Users]
+      summary: Get a user account by ID
+      operationId: getUser
+      responses:
+        "200":
+          description: User account found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAccount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Users]
+      summary: Update a user account
+      operationId: updateUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserAccountWrite"
+      responses:
+        "200":
+          description: User account updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAccount"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Users]
+      summary: Delete a user account
+      operationId: deleteUser
+      responses:
+        "204":
+          description: User account deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/programs:
+    get:
+      tags: [Programs]
+      summary: List programs
+      operationId: listPrograms
+      parameters:
+        - name: departmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of programs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Program"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Programs]
+      summary: Create a program
+      operationId: createProgram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramWrite"
+      responses:
+        "201":
+          description: Program created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/programs/{programId}:
+    parameters:
+      - $ref: "#/components/parameters/ProgramId"
+    get:
+      tags: [Programs]
+      summary: Get a program by ID
+      operationId: getProgram
+      responses:
+        "200":
+          description: Program found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Programs]
+      summary: Update a program
+      operationId: updateProgram
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramWrite"
+      responses:
+        "200":
+          description: Program updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Programs]
+      summary: Delete a program
+      operationId: deleteProgram
+      responses:
+        "204":
+          description: Program deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/subjects:
+    get:
+      tags: [Subjects]
+      summary: List subjects
+      operationId: listSubjects
+      parameters:
+        - name: departmentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of subjects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Subjects]
+      summary: Create a subject
+      operationId: createSubject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubjectWrite"
+      responses:
+        "201":
+          description: Subject created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/subjects/{subjectId}:
+    parameters:
+      - $ref: "#/components/parameters/SubjectId"
+    get:
+      tags: [Subjects]
+      summary: Get a subject by ID
+      operationId: getSubject
+      responses:
+        "200":
+          description: Subject found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Subjects]
+      summary: Update a subject
+      operationId: updateSubject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubjectWrite"
+      responses:
+        "200":
+          description: Subject updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Subject"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Subjects]
+      summary: Delete a subject
+      operationId: deleteSubject
+      responses:
+        "204":
+          description: Subject deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/program-curricula:
+    get:
+      tags: [ProgramCurriculum]
+      summary: List program curriculum entries
+      operationId: listProgramCurricula
+      parameters:
+        - name: programId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: subjectId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of program curriculum entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProgramCurriculum"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [ProgramCurriculum]
+      summary: Add a subject to a program curriculum
+      operationId: createProgramCurriculum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramCurriculumWrite"
+      responses:
+        "201":
+          description: Program curriculum entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramCurriculum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/program-curricula/{programCurriculumId}:
+    parameters:
+      - $ref: "#/components/parameters/ProgramCurriculumId"
+    get:
+      tags: [ProgramCurriculum]
+      summary: Get a program curriculum entry by ID
+      operationId: getProgramCurriculum
+      responses:
+        "200":
+          description: Program curriculum entry found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramCurriculum"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [ProgramCurriculum]
+      summary: Update a program curriculum entry
+      operationId: updateProgramCurriculum
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramCurriculumWrite"
+      responses:
+        "200":
+          description: Program curriculum entry updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgramCurriculum"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [ProgramCurriculum]
+      summary: Delete a program curriculum entry
+      operationId: deleteProgramCurriculum
+      responses:
+        "204":
+          description: Program curriculum entry deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/semesters:
+    get:
+      tags: [Semesters]
+      summary: List semesters
+      operationId: listSemesters
+      parameters:
+        - name: isCurrent
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: List of semesters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Semester"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Semesters]
+      summary: Create a semester
+      operationId: createSemester
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterWrite"
+      responses:
+        "201":
+          description: Semester created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Semester"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/semesters/{semesterId}:
+    parameters:
+      - $ref: "#/components/parameters/SemesterId"
+    get:
+      tags: [Semesters]
+      summary: Get a semester by ID
+      operationId: getSemester
+      responses:
+        "200":
+          description: Semester found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Semester"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Semesters]
+      summary: Update a semester
+      operationId: updateSemester
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SemesterWrite"
+      responses:
+        "200":
+          description: Semester updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Semester"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Semesters]
+      summary: Delete a semester
+      operationId: deleteSemester
+      responses:
+        "204":
+          description: Semester deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/sections:
+    get:
+      tags: [Sections]
+      summary: List sections
+      operationId: listSections
+      parameters:
+        - name: subjectId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: programId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of sections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Section"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Sections]
+      summary: Create a section
+      operationId: createSection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SectionWrite"
+      responses:
+        "201":
+          description: Section created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/sections/{sectionId}:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Sections]
+      summary: Get a section by ID
+      operationId: getSection
+      responses:
+        "200":
+          description: Section found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Sections]
+      summary: Update a section
+      operationId: updateSection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SectionWrite"
+      responses:
+        "200":
+          description: Section updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Section"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Sections]
+      summary: Delete a section
+      operationId: deleteSection
+      responses:
+        "204":
+          description: Section deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/teacher-sections:
+    get:
+      tags: [TeacherSections]
+      summary: List teacher-section assignments
+      operationId: listTeacherSections
+      parameters:
+        - name: sectionId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: teacherId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of teacher-section assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeacherSection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [TeacherSections]
+      summary: Assign a teacher to a section
+      operationId: createTeacherSection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeacherSectionWrite"
+      responses:
+        "201":
+          description: Teacher-section assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeacherSection"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/teacher-sections/{teacherSectionId}:
+    parameters:
+      - $ref: "#/components/parameters/TeacherSectionId"
+    get:
+      tags: [TeacherSections]
+      summary: Get a teacher-section assignment by ID
+      operationId: getTeacherSection
+      responses:
+        "200":
+          description: Teacher-section assignment found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeacherSection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [TeacherSections]
+      summary: Remove a teacher-section assignment
+      operationId: deleteTeacherSection
+      responses:
+        "204":
+          description: Teacher-section assignment deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/enrollments:
+    get:
+      tags: [Enrollments]
+      summary: List enrollments
+      operationId: listEnrollments
+      parameters:
+        - name: sectionId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: studentId
+          in: query
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: List of enrollments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Enrollment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [Enrollments]
+      summary: Enroll a student in a section
+      operationId: createEnrollment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentWrite"
+      responses:
+        "201":
+          description: Enrollment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/enrollments/{enrollmentId}:
+    parameters:
+      - $ref: "#/components/parameters/EnrollmentId"
+    get:
+      tags: [Enrollments]
+      summary: Get an enrollment by ID
+      operationId: getEnrollment
+      responses:
+        "200":
+          description: Enrollment found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Enrollments]
+      summary: Delete an enrollment
+      operationId: deleteEnrollment
+      responses:
+        "204":
+          description: Enrollment deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    DepartmentId:
+      name: departmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ProgramId:
+      name: programId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    SubjectId:
+      name: subjectId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    ProgramCurriculumId:
+      name: programCurriculumId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    SemesterId:
+      name: semesterId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    SectionId:
+      name: sectionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    TeacherSectionId:
+      name: teacherSectionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    EnrollmentId:
+      name: enrollmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+
+  responses:
+    BadRequest:
+      description: Validation or malformed request error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid authentication credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Conflict with existing resource state
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    Role:
+      type: string
+      enum:
+        - student
+        - teacher
+        - admin
+
+    Department:
+      type: object
+      required:
+        - departmentId
+        - departmentCode
+        - departmentName
+      properties:
+        departmentId:
+          type: integer
+          format: int64
+          readOnly: true
+        departmentCode:
+          type: string
+          minLength: 1
+        departmentName:
+          type: string
+          minLength: 1
+        courseCount:
+          type: integer
+          format: int64
+          readOnly: true
+        teacherCount:
+          type: integer
+          format: int64
+          readOnly: true
+        studentCount:
+          type: integer
+          format: int64
+          readOnly: true
+
+    DepartmentWrite:
+      type: object
+      required:
+        - departmentCode
+        - departmentName
+      properties:
+        departmentCode:
+          type: string
+          minLength: 1
+        departmentName:
+          type: string
+          minLength: 1
+
+    UserAccount:
+      type: object
+      required:
+        - userId
+        - username
+        - email
+        - fullName
+        - globalRole
+        - disabled
+        - createdAt
+      properties:
+        userId:
+          type: integer
+          format: int64
+          readOnly: true
+        departmentId:
+          type: integer
+          format: int64
+          nullable: true
+          description: Nullable for admin accounts without a department
+        username:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
+        fullName:
+          type: string
+          minLength: 1
+        globalRole:
+          $ref: "#/components/schemas/Role"
+        disabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        departmentName:
+          type: string
+          nullable: true
+          readOnly: true
+
+    UserAccountWrite:
+      type: object
+      required:
+        - username
+        - email
+        - fullName
+        - globalRole
+        - passwordHash
+        - disabled
+        - createdAt
+      properties:
+        departmentId:
+          type: integer
+          format: int64
+          nullable: true
+        username:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+          minLength: 1
+        fullName:
+          type: string
+          minLength: 1
+        globalRole:
+          $ref: "#/components/schemas/Role"
+        passwordHash:
+          type: string
+          minLength: 1
+          writeOnly: true
+        disabled:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    Program:
+      type: object
+      required:
+        - programId
+        - departmentId
+        - programCode
+        - programType
+        - name
+        - durationYears
+        - totalSemesters
+      properties:
+        programId:
+          type: integer
+          format: int64
+          readOnly: true
+        departmentId:
+          type: integer
+          format: int64
+        programCode:
+          type: string
+          minLength: 1
+        programType:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        durationYears:
+          type: integer
+          format: int32
+        totalSemesters:
+          type: integer
+          format: int32
+
+    ProgramWrite:
+      type: object
+      required:
+        - departmentId
+        - programCode
+        - programType
+        - name
+        - durationYears
+        - totalSemesters
+      properties:
+        departmentId:
+          type: integer
+          format: int64
+        programCode:
+          type: string
+          minLength: 1
+        programType:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        durationYears:
+          type: integer
+          format: int32
+        totalSemesters:
+          type: integer
+          format: int32
+
+    Subject:
+      type: object
+      required:
+        - subjectId
+        - departmentId
+        - code
+        - title
+        - creditHours
+      properties:
+        subjectId:
+          type: integer
+          format: int64
+          readOnly: true
+        departmentId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+        creditHours:
+          type: integer
+          format: int32
+        departmentCode:
+          type: string
+          nullable: true
+          readOnly: true
+
+    SubjectWrite:
+      type: object
+      required:
+        - departmentId
+        - code
+        - title
+        - creditHours
+      properties:
+        departmentId:
+          type: integer
+          format: int64
+        code:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          minLength: 1
+        creditHours:
+          type: integer
+          format: int32
+
+    ProgramCurriculum:
+      type: object
+      required:
+        - programCurriculumId
+        - programId
+        - subjectId
+        - programSemesterNo
+      properties:
+        programCurriculumId:
+          type: integer
+          format: int64
+          readOnly: true
+        programId:
+          type: integer
+          format: int64
+        subjectId:
+          type: integer
+          format: int64
+        programSemesterNo:
+          type: integer
+          format: int32
+        subjectCode:
+          type: string
+          nullable: true
+          readOnly: true
+        subjectTitle:
+          type: string
+          nullable: true
+          readOnly: true
+        creditHours:
+          type: integer
+          format: int32
+          nullable: true
+          readOnly: true
+
+    ProgramCurriculumWrite:
+      type: object
+      required:
+        - programId
+        - subjectId
+        - programSemesterNo
+      properties:
+        programId:
+          type: integer
+          format: int64
+        subjectId:
+          type: integer
+          format: int64
+        programSemesterNo:
+          type: integer
+          format: int32
+
+    Semester:
+      type: object
+      required:
+        - semesterId
+        - semesterNo
+        - startDate
+        - endDate
+        - isCurrent
+      properties:
+        semesterId:
+          type: integer
+          format: int64
+          readOnly: true
+        semesterNo:
+          type: integer
+          format: int32
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        isCurrent:
+          type: boolean
+        termYear:
+          type: string
+          nullable: true
+          readOnly: true
+
+    SemesterWrite:
+      type: object
+      required:
+        - semesterNo
+        - startDate
+        - endDate
+        - isCurrent
+      properties:
+        semesterNo:
+          type: integer
+          format: int32
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        isCurrent:
+          type: boolean
+
+    Section:
+      type: object
+      required:
+        - sectionId
+        - subjectId
+        - semesterId
+        - programId
+        - sectionCode
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+          readOnly: true
+        subjectId:
+          type: integer
+          format: int64
+        semesterId:
+          type: integer
+          format: int64
+        programId:
+          type: integer
+          format: int64
+        sectionCode:
+          type: string
+          minLength: 1
+        subjectCode:
+          type: string
+          nullable: true
+          readOnly: true
+        subjectTitle:
+          type: string
+          nullable: true
+          readOnly: true
+        programCode:
+          type: string
+          nullable: true
+          readOnly: true
+        termName:
+          type: string
+          nullable: true
+          readOnly: true
+        teacherName:
+          type: string
+          nullable: true
+          readOnly: true
+        enrolledCount:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedBy:
+          type: integer
+          format: int64
+          nullable: true
+
+    SectionWrite:
+      type: object
+      required:
+        - subjectId
+        - semesterId
+        - programId
+        - sectionCode
+      properties:
+        subjectId:
+          type: integer
+          format: int64
+        semesterId:
+          type: integer
+          format: int64
+        programId:
+          type: integer
+          format: int64
+        sectionCode:
+          type: string
+          minLength: 1
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedBy:
+          type: integer
+          format: int64
+          nullable: true
+
+    TeacherSection:
+      type: object
+      required:
+        - teacherSectionId
+        - sectionId
+        - teacherId
+        - assignedBy
+        - assignedAt
+      properties:
+        teacherSectionId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        teacherId:
+          type: integer
+          format: int64
+        assignedBy:
+          type: integer
+          format: int64
+        assignedAt:
+          type: string
+          format: date-time
+
+    TeacherSectionWrite:
+      type: object
+      required:
+        - sectionId
+        - teacherId
+        - assignedBy
+        - assignedAt
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        teacherId:
+          type: integer
+          format: int64
+        assignedBy:
+          type: integer
+          format: int64
+        assignedAt:
+          type: string
+          format: date-time
+
+    Enrollment:
+      type: object
+      required:
+        - enrollmentId
+        - sectionId
+        - studentId
+        - enrolledAt
+      properties:
+        enrollmentId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        studentId:
+          type: integer
+          format: int64
+        enrolledAt:
+          type: string
+          format: date-time
+        section:
+          allOf:
+            - $ref: "#/components/schemas/Section"
+          nullable: true
+          readOnly: true
+        student:
+          allOf:
+            - $ref: "#/components/schemas/UserAccount"
+          nullable: true
+          readOnly: true
+        termName:
+          type: string
+          nullable: true
+          readOnly: true
+        teacherName:
+          type: string
+          nullable: true
+          readOnly: true
+        subjectCode:
+          type: string
+          nullable: true
+          readOnly: true
+        subjectTitle:
+          type: string
+          nullable: true
+          readOnly: true
+        creditHours:
+          type: integer
+          format: int32
+          nullable: true
+          readOnly: true
+        semesterNo:
+          type: integer
+          format: int32
+          nullable: true
+          readOnly: true
+
+    EnrollmentWrite:
+      type: object
+      required:
+        - sectionId
+        - studentId
+        - enrolledAt
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        studentId:
+          type: integer
+          format: int64
+        enrolledAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required:
+        - timestamp
+        - status
+        - error
+        - message
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          format: int32
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
