@@ -18,9 +18,6 @@ public class Program {
     @NotBlank(message = "Program type is required")
     private String programType;
 
-    @NotBlank(message = "Name code is required")
-    private String nameCode;
-
     @NotBlank(message = "Program name is required")
     private String name;
 

@@ -15,12 +15,12 @@ public class Subject {
     @NotBlank(message = "Subject code is required")
     private String code;
 
-    @NotBlank(message = "Name code is required")
-    private String nameCode;
-
     @NotBlank(message = "Subject title is required")
     private String title;
 
     @NotNull(message = "Credit hours is required")
     private Integer creditHours;
+
+    // --- read-only, filled by join SQL; never written back ---
+    private String departmentCode;
 }

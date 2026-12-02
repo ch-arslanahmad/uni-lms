@@ -13,4 +13,9 @@ public class Department {
 
     @NotBlank(message = "Department name is required")
     private String departmentName;
+
+    // --- read-only, filled by aggregate SQL; never written back ---
+    private Long courseCount;
+    private Long teacherCount;
+    private Long studentCount;
 }

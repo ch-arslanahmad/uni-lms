@@ -21,4 +21,12 @@ public class Enrollment {
     // Read shape: populated by mapper methods that return related objects.
     private Section section;
     private UserAccount student;
+
+    // --- read-only, filled by join SQL; never written back ---
+    private String termName;
+    private String teacherName;
+    private String subjectCode;
+    private String subjectTitle;
+    private Integer creditHours;
+    private Integer semesterNo;
 }

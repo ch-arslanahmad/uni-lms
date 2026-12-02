@@ -16,4 +16,9 @@ public class ProgramCurriculum {
 
     @NotNull(message = "Program semester number is required")
     private Integer programSemesterNo;
+
+    // --- read-only, filled by join SQL; never written back ---
+    private String subjectCode;
+    private String subjectTitle;
+    private Integer creditHours;
 }

@@ -22,6 +22,14 @@ public class Section {
     @NotBlank(message = "Section code is required")
     private String sectionCode;
 
+    // --- read-only, filled by join SQL; never written back ---
+    private String subjectCode;
+    private String subjectTitle;
+    private String programCode;
+    private String termName;
+    private String teacherName;
+    private Long enrolledCount;
+
     private OffsetDateTime resultsPublishedAt; // null until results are published
 
     private Long publishedBy; // null until results are published
