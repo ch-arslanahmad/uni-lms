@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS departments (
 
 CREATE TABLE IF NOT EXISTS user_account (
     user_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    department_id INTEGER REFERENCES departments (department_id), -- NULL allowed for admin
     username TEXT NOT NULL UNIQUE,
     email TEXT NOT NULL UNIQUE,
     full_name TEXT NOT NULL,
