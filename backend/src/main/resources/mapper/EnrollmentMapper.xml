@@ -6,6 +6,7 @@
     <resultMap id="enrollmentResult" type="com.unilms.backend.model.Enrollment">
         <id property="enrollmentId" column="enrollment_id"/>
         <result property="enrolledAt" column="enrolled_at"/>
+        <result property="semesterNo" column="semester_no"/>
 
         <association property="section" javaType="com.unilms.backend.model.Section">
             <id property="sectionId" column="section_section_id"/>
@@ -24,7 +25,6 @@
             <result property="fullName" column="full_name"/>
             <result property="globalRole" column="global_role"/>
             <result property="departmentName" column="department_name"/>
-            <result property="semesterNo" column="semester_no"/>
         </association>
     </resultMap>
 

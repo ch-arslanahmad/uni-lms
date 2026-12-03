@@ -225,8 +225,11 @@ public class DtoMapper {
     public com.unilms.backend.model.generated.Enrollment toDto(Enrollment m) {
         var d = new com.unilms.backend.model.generated.Enrollment();
         d.setEnrollmentId(m.getEnrollmentId());
-        d.setSectionId(m.getSectionId());
-        d.setStudentId(m.getStudentId());
+        // Join-based reads fill the nested objects, not the flat FK fields.
+        d.setSectionId(m.getSectionId() != null ? m.getSectionId()
+            : m.getSection() != null ? m.getSection().getSectionId() : null);
+        d.setStudentId(m.getStudentId() != null ? m.getStudentId()
+            : m.getStudent() != null ? m.getStudent().getUserId() : null);
         d.setEnrolledAt(m.getEnrolledAt());
         d.setSection(toDto(m.getSection()));
         d.setStudent(toDto(m.getStudent()));

@@ -14,7 +14,7 @@ import org.apache.ibatis.annotations.Update;
 public interface UserAccountMapper {
     String select_query = """
     SELECT user_id, username, email, full_name, global_role,
-           password_hash, NOT is_active AS disabled, created_at
+           password_hash, disabled, created_at
     FROM user_account
     """;
 
@@ -36,10 +36,10 @@ public interface UserAccountMapper {
     @Insert(
         """
         INSERT INTO user_account
-            (username, email, full_name, global_role, password_hash, is_active, created_at)
+            (username, email, full_name, global_role, password_hash, disabled, created_at)
         VALUES
             (#{username}, #{email}, #{fullName}, #{globalRole}, #{passwordHash},
-             NOT #{disabled}, #{createdAt})
+             #{disabled}, #{createdAt})
         """
     )
     @Options(
@@ -57,14 +57,14 @@ public interface UserAccountMapper {
             full_name = #{fullName},
             global_role = #{globalRole},
             password_hash = #{passwordHash},
-            is_active = NOT #{disabled}
+            disabled = #{disabled}
         WHERE user_id = #{userId}
         """
     )
     int update(UserAccount userAccount);
 
     @Update(
-        "UPDATE user_account SET is_active = NOT #{disabled} WHERE user_id = #{userId}"
+        "UPDATE user_account SET disabled = #{disabled} WHERE user_id = #{userId}"
     )
     int softDeleteById(
         @Param("userId") Long userId,
