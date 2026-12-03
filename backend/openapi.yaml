@@ -12,6 +12,8 @@ servers:
     description: Local Spring Boot development server
 
 tags:
+  - name: Auth
+    description: Login and current-profile lookup
   - name: Departments
     description: Academic departments and aggregate counts
   - name: Users
@@ -35,6 +37,46 @@ security:
   - bearerAuth: []
 
 paths:
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in with a username or email and a password
+      operationId: login
+      # Public: overrides the global bearerAuth requirement above.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      summary: Current authenticated profile
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAccount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/departments:
     get:
       tags: [Departments]
@@ -502,29 +544,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProgramCurriculum"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-    put:
-      tags: [ProgramCurriculum]
-      summary: Update a program curriculum entry
-      operationId: updateProgramCurriculum
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProgramCurriculumWrite"
-      responses:
-        "200":
-          description: Program curriculum entry updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProgramCurriculum"
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -1555,6 +1574,43 @@ components:
         enrolledAt:
           type: string
           format: date-time
+
+    LoginRequest:
+      type: object
+      required:
+        - login
+        - password
+      properties:
+        login:
+          type: string
+          description: Username or email address
+          example: admin001
+        password:
+          type: string
+          format: password
+          example: Pass@123
+
+    AuthResponse:
+      type: object
+      required:
+        - accessToken
+        - tokenType
+        - expiresIn
+        - user
+      properties:
+        accessToken:
+          type: string
+          description: Signed HS256 JWT carrying the user id as `sub` and the role.
+        tokenType:
+          type: string
+          description: Always `Bearer`.
+        expiresIn:
+          type: integer
+          format: int32
+          description: Token lifetime in seconds.
+        user:
+          allOf:
+            - $ref: "#/components/schemas/UserAccount"
 
     ErrorResponse:
       type: object

@@ -30,6 +30,12 @@ public interface UserAccountMapper {
     @Select(select_query + " WHERE username = #{username}")
     UserAccount findByUsername(@Param("username") String username);
 
+    // Login accepts either identifier; usernames and emails are both UNIQUE.
+    @Select(
+        select_query + " WHERE username = #{login} OR email = #{login} LIMIT 1"
+    )
+    UserAccount findByUsernameOrEmail(@Param("login") String login);
+
     @Select(select_query + " WHERE global_role = #{role} ORDER BY user_id")
     List<UserAccount> findByRole(@Param("role") Role role);
 
