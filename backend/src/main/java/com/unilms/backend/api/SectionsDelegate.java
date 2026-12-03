@@ -1,0 +1,56 @@
+package com.unilms.backend.api;
+
+import com.unilms.backend.dto.DtoMapper;
+import com.unilms.backend.model.generated.Section;
+import com.unilms.backend.model.generated.SectionWrite;
+import com.unilms.backend.service.SectionService;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class SectionsDelegate implements SectionsApiDelegate {
+
+    private final SectionService sectionService;
+    private final DtoMapper dtoMapper;
+
+    @Override
+    public ResponseEntity<List<Section>> listSections(
+        Long subjectId,
+        Long semesterId,
+        Long programId
+    ) {
+        return ResponseEntity.ok(
+            sectionService.find(null, semesterId, programId, subjectId, null, null).stream()
+                .map(dtoMapper::toDto)
+                .toList()
+        );
+    }
+
+    @Override
+    public ResponseEntity<Section> getSection(Long sectionId) {
+        return ResponseEntity.ok(dtoMapper.toDto(sectionService.getById(sectionId)));
+    }
+
+    @Override
+    public ResponseEntity<Section> createSection(SectionWrite body) {
+        var created = sectionService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+    }
+
+    @Override
+    public ResponseEntity<Section> updateSection(Long sectionId, SectionWrite body) {
+        return ResponseEntity.ok(
+            dtoMapper.toDto(sectionService.update(sectionId, dtoMapper.toModel(body)))
+        );
+    }
+
+    @Override
+    public ResponseEntity<Void> deleteSection(Long sectionId) {
+        sectionService.delete(sectionId);
+        return ResponseEntity.noContent().build();
+    }
+}
