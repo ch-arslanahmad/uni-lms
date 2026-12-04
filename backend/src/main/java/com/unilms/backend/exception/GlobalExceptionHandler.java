@@ -79,9 +79,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.CONFLICT, "Data integrity violation", request);
     }
 
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Object> handleInvalidEndpoint(
+    // Boot 4's ResponseEntityExceptionHandler already maps
+    // NoResourceFoundException; declaring a second @ExceptionHandler for it
+    // makes startup fail with an ambiguous-handler error. Override the base
+    // method instead so the project ErrorResponse shape is kept.
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(
         NoResourceFoundException ex,
+        HttpHeaders headers,
+        HttpStatusCode status,
         WebRequest request
     ) {
         return build(HttpStatus.NOT_FOUND, "Resource not found", request);
