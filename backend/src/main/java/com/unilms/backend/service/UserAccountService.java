@@ -46,6 +46,21 @@ public class UserAccountService {
         return user;
     }
 
+    /**
+     * Login lookup by username or email. Unknown identifiers get the same 401
+     * as a bad password so the caller cannot probe for valid accounts.
+     */
+    public UserAccount getByLogin(String login) {
+        UserAccount user = userAccountMapper.findByUsernameOrEmail(login);
+        if (user == null) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username or password"
+            );
+        }
+        return user;
+    }
+
     public UserAccount create(UserAccount userAccount) {
         userAccountMapper.insert(userAccount);
         return getById(userAccount.getUserId());
