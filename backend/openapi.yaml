@@ -28,11 +28,18 @@ tags:
     description: Academic terms / semesters
   - name: Sections
     description: Course sections per subject, semester, and program
+  - name: Announcements
+    description: Section announcements written by the assigned teacher
+  - name: Materials
+    description: Section course materials (links now, files in Module 4)
+  - name: Events
+    description: Section events such as review sessions and makeup classes
   - name: TeacherSections
     description: Teacher assignments to sections
   - name: Enrollments
     description: Student enrollments in sections
-
+  - name: Timelines
+    description: Section timeline slots (students & teachers)
 security:
   - cookieAuth: []
 
@@ -767,6 +774,231 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/sections/{sectionId}/announcements:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Announcements]
+      summary: List announcements for a section
+      operationId: listAnnouncements
+      responses:
+        "200":
+          description: List of announcements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Announcement"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Announcements]
+      summary: Post an announcement to a section
+      operationId: createAnnouncement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementWrite"
+      responses:
+        "201":
+          description: Announcement created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/announcements/{announcementId}:
+    parameters:
+      - $ref: "#/components/parameters/AnnouncementId"
+    put:
+      tags: [Announcements]
+      summary: Update an announcement
+      operationId: updateAnnouncement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementWrite"
+      responses:
+        "200":
+          description: Announcement updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Announcements]
+      summary: Delete an announcement
+      operationId: deleteAnnouncement
+      responses:
+        "204":
+          description: Announcement deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/sections/{sectionId}/materials:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Materials]
+      summary: List course materials for a section
+      operationId: listMaterials
+      responses:
+        "200":
+          description: List of course materials
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseMaterial"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Materials]
+      summary: Add a course material to a section
+      operationId: createMaterial
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseMaterialWrite"
+      responses:
+        "201":
+          description: Course material created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseMaterial"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/materials/{materialId}:
+    parameters:
+      - $ref: "#/components/parameters/MaterialId"
+    delete:
+      tags: [Materials]
+      summary: Delete a course material
+      operationId: deleteMaterial
+      responses:
+        "204":
+          description: Course material deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/sections/{sectionId}/events:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Events]
+      summary: List course events for a section
+      operationId: listEvents
+      responses:
+        "200":
+          description: List of course events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CourseEvent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Events]
+      summary: Create a course event in a section
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseEventWrite"
+      responses:
+        "201":
+          description: Course event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/events/{eventId}:
+    parameters:
+      - $ref: "#/components/parameters/EventId"
+    put:
+      tags: [Events]
+      summary: Update a course event
+      operationId: updateEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CourseEventWrite"
+      responses:
+        "200":
+          description: Course event updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CourseEvent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Events]
+      summary: Delete a course event
+      operationId: deleteEvent
+      responses:
+        "204":
+          description: Course event deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
   /api/teacher-sections:
     get:
       tags: [TeacherSections]
@@ -995,6 +1227,27 @@ components:
         format: int64
     EnrollmentId:
       name: enrollmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    AnnouncementId:
+      name: announcementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    MaterialId:
+      name: materialId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    EventId:
+      name: eventId
       in: path
       required: true
       schema:
@@ -1582,6 +1835,165 @@ components:
         enrolledAt:
           type: string
           format: date-time
+
+    Announcement:
+      type: object
+      required:
+        - announcementId
+        - sectionId
+        - title
+        - body
+        - createdBy
+        - createdAt
+      properties:
+        announcementId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          minLength: 1
+        createdBy:
+          type: integer
+          format: int64
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    AnnouncementWrite:
+      type: object
+      required:
+        - title
+        - body
+      properties:
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          minLength: 1
+
+    MaterialType:
+      type: string
+      enum:
+        - link
+        - file
+
+    CourseMaterial:
+      type: object
+      required:
+        - materialId
+        - sectionId
+        - name
+        - materialType
+        - uploadedBy
+        - createdAt
+      properties:
+        materialId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          minLength: 1
+        materialType:
+          $ref: "#/components/schemas/MaterialType"
+        externalUrl:
+          type: string
+          nullable: true
+        fileId:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        uploadedBy:
+          type: integer
+          format: int64
+          readOnly: true
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    CourseMaterialWrite:
+      type: object
+      required:
+        - name
+        - materialType
+      properties:
+        name:
+          type: string
+          minLength: 1
+        materialType:
+          $ref: "#/components/schemas/MaterialType"
+        externalUrl:
+          type: string
+          nullable: true
+
+    CourseEvent:
+      type: object
+      required:
+        - eventId
+        - sectionId
+        - title
+        - startAt
+        - endAt
+        - createdBy
+      properties:
+        eventId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        room:
+          type: string
+          nullable: true
+        createdBy:
+          type: integer
+          format: int64
+          readOnly: true
+
+    CourseEventWrite:
+      type: object
+      required:
+        - title
+        - startAt
+        - endAt
+      properties:
+        title:
+          type: string
+          minLength: 1
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        room:
+          type: string
+          nullable: true
 
     LoginRequest:
       type: object
