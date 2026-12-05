@@ -77,13 +77,22 @@ CREATE TABLE IF NOT EXISTS section (
     section_code TEXT NOT NULL,
     results_published_at TIMESTAMPTZ,
     published_by INTEGER REFERENCES user_account (user_id),
-    UNIQUE (semester_id, subject_id, section_code),
+    UNIQUE (semester_id, subject_id, section_code), -- unique per subject in a semester, but repeats across subjects avoids duplicate class groups
     CONSTRAINT section_code_not_blank CHECK (section_code ~ '\S'),
     CONSTRAINT result_must_have_valid_date_publisher CHECK (
         (results_published_at IS NULL AND published_by IS NULL)
         OR (results_published_at IS NOT NULL AND published_by IS NOT NULL)
     )
 );
+
+-- we can create a view to get BSIET-1K, {Program, SemesterNo, SectionCode}.
+
+-- a section row is one course offered to one class group in one term.
+-- The class group (for example BSIET-1K-J) is identified by (program_id, semester_id, section_code) and is not stored as a row of its own, which is why the same section_code repeats once per subject.
+COMMENT ON TABLE section IS
+    'One course offered to one class group in one term. A class group is identified by (program_id, semester_id, section_code) and has no row of its own.';
+COMMENT ON COLUMN section.section_code IS
+    'Class-group label (J, K, L, ...) this course is taught to. Unique per (semester_id, subject_id) only, so it repeats across subjects.';
 
 CREATE TABLE IF NOT EXISTS program_curriculum (
     program_curriculum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -101,6 +110,9 @@ CREATE TABLE IF NOT EXISTS enrollment (
     UNIQUE (section_id, student_id)
 );
 
+COMMENT ON COLUMN enrollment.student_id IS
+    'Student taking this course in this section. Enrolment is per section, not per class group.';
+
 CREATE TABLE IF NOT EXISTS teacher_section (
     teacher_section_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
@@ -109,3 +121,8 @@ CREATE TABLE IF NOT EXISTS teacher_section (
     assigned_at TIMESTAMPTZ NOT NULL,
     UNIQUE (section_id, teacher_id)
 );
+
+COMMENT ON TABLE teacher_section IS
+    'Teacher of one course in one section. This is instructional responsibility, not a class-adviser role.';
+COMMENT ON COLUMN teacher_section.teacher_id IS
+    'Teacher assigned to this section row. One row per teacher, so a section may have several teachers.';
