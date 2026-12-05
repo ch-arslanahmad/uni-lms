@@ -34,7 +34,7 @@ tags:
     description: Student enrollments in sections
 
 security:
-  - bearerAuth: []
+  - cookieAuth: []
 
 paths:
   /api/auth/login:
@@ -42,7 +42,7 @@ paths:
       tags: [Auth]
       summary: Log in with a username or email and a password
       operationId: login
-      # Public: overrides the global bearerAuth requirement above.
+      # Public: overrides the global cookieAuth requirement above.
       security: []
       requestBody:
         required: true
@@ -923,10 +923,14 @@ paths:
 
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: jwt_token
+      description: >
+        HS256 JWT issued by POST /api/auth/login and stored by the server in an
+        httpOnly `jwt_token` cookie. It is also returned in the response body
+        for clients that cannot use cookies.
 
   parameters:
     DepartmentId:
