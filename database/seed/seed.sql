@@ -309,4 +309,89 @@ JOIN user_account t
 JOIN user_account a
     ON a.username = 'admin001';
 
+-- ---------------------------------------------------------------------------
+-- semester datesheet flag: the active term has its exam datesheet published
+-- ---------------------------------------------------------------------------
+UPDATE semester SET datesheet_published = true WHERE is_active;
+
+-- ---------------------------------------------------------------------------
+-- announcement (60): one per section, written by that section's teacher
+-- ---------------------------------------------------------------------------
+INSERT INTO announcement (section_id, title, body, created_by, created_at)
+SELECT
+    sec.section_id,
+    'Announcement ' || i || ' for ' || sec.section_code,
+    'Course update ' || i || ': review the material and check the event calendar.',
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-09-01 09:00:00+00' + (i || ' days')::interval
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- course_material (60): alternating links and files (file_id waits for Module 4)
+-- ---------------------------------------------------------------------------
+INSERT INTO course_material (
+    section_id, name, material_type, external_url, file_id, uploaded_by, created_at
+)
+SELECT
+    sec.section_id,
+    CASE WHEN i % 2 = 1 THEN 'Reading material ' ELSE 'Lecture slides ' END || i,
+    CASE WHEN i % 2 = 1 THEN 'link' ELSE 'file' END,
+    CASE
+        WHEN i % 2 = 1
+            THEN 'https://resources.example.edu/' || sec.section_code || '/' || i
+    END,
+    NULL,
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-09-02 10:00:00+00' + (i || ' days')::interval
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- course_event (60): makeup classes and review sessions, always end >= start
+-- ---------------------------------------------------------------------------
+INSERT INTO course_event (
+    section_id, title, start_at, end_at, room, created_by
+)
+SELECT
+    sec.section_id,
+    CASE WHEN i % 3 = 0 THEN 'Makeup class ' ELSE 'Review session ' END || i,
+    TIMESTAMPTZ '2025-10-01 09:00:00+00' + (i || ' days')::interval,
+    TIMESTAMPTZ '2025-10-01 09:00:00+00' + (i || ' days')::interval
+        + (((i % 3) + 1) || ' hours')::interval,
+    'Room ' || (100 + i),
+    ts.teacher_id
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- timetable_slot (60): one weekday slot per section, Monday to Friday
+-- ---------------------------------------------------------------------------
+INSERT INTO timetable_slot (section_id, day_of_week, time_slot, room)
+SELECT
+    sec.section_id,
+    (ARRAY[
+        'monday', 'tuesday', 'wednesday', 'thursday', 'friday'
+    ])[((i - 1) % 5) + 1],
+    (ARRAY[
+        '09:00-10:30',
+        '10:30-12:00',
+        '12:30-14:00',
+        '14:00-15:30',
+        '15:30-17:00'
+    ])[((i - 1) % 5) + 1],
+    'Room ' || (200 + i)
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0');
+
 COMMIT;

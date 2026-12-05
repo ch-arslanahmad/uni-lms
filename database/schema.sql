@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS semester (
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     is_active BOOLEAN NOT NULL,
+    datesheet_published BOOLEAN NOT NULL DEFAULT false,
     term_year TEXT GENERATED ALWAYS AS (
         CASE
             WHEN EXTRACT(MONTH FROM start_date) BETWEEN 1 AND 3 THEN 'winter'
@@ -126,3 +127,58 @@ COMMENT ON TABLE teacher_section IS
     'Teacher of one course in one section. This is instructional responsibility, not a class-adviser role.';
 COMMENT ON COLUMN teacher_section.teacher_id IS
     'Teacher assigned to this section row. One row per teacher, so a section may have several teachers.';
+
+-- Course content, timetable and the semester datesheet flag
+
+CREATE TABLE IF NOT EXISTS announcement (
+    announcement_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT announcement_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT announcement_body_not_blank CHECK (body ~ '\S')
+);
+
+CREATE TABLE IF NOT EXISTS course_material (
+    material_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    name TEXT NOT NULL,
+    material_type TEXT NOT NULL CHECK (material_type IN ('link', 'file')),
+    external_url TEXT,
+    file_id INTEGER, -- nullable; the stored_file FK lands in Module 4
+    uploaded_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT material_name_not_blank CHECK (name ~ '\S'),
+    -- A file material gets its CHECK when stored_file exists.
+    CONSTRAINT material_link_requires_url CHECK (
+        material_type <> 'link' OR external_url IS NOT NULL
+    )
+);
+
+CREATE TABLE IF NOT EXISTS course_event (
+    event_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    start_at TIMESTAMPTZ NOT NULL,
+    end_at TIMESTAMPTZ NOT NULL,
+    room TEXT,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT event_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT event_end_not_before_start CHECK (end_at >= start_at)
+);
+
+CREATE TABLE IF NOT EXISTS timetable_slot (
+    slot_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    day_of_week TEXT NOT NULL CHECK (
+        day_of_week IN (
+            'monday', 'tuesday', 'wednesday', 'thursday',
+            'friday', 'saturday', 'sunday'
+        )
+    ),
+    time_slot TEXT NOT NULL,
+    room TEXT,
+    CONSTRAINT timetable_time_slot_not_blank CHECK (time_slot ~ '\S')
+);;
