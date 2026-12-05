@@ -41,6 +41,13 @@ public class AuthDelegate implements AuthApiDelegate {
             loginRequest.getLogin()
         );
 
+        if (Boolean.TRUE.equals(user.getDisabled())) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Invalid username or password"
+            );
+        }
+
         boolean passwordMatches = passwordEncoder.matches(
             loginRequest.getPassword(),
             user.getPasswordHash()
@@ -79,20 +86,28 @@ public class AuthDelegate implements AuthApiDelegate {
     }
 
     @Override
-    public ResponseEntity<
-        com.unilms.backend.model.generated.UserAccount
-    > getCurrentUser() {
-        Authentication authentication = SecurityContextHolder.getContext()
-            .getAuthentication();
+    public ResponseEntity<com.unilms.backend.model.generated.UserAccount> getCurrentUser() {
+        Authentication authentication =
+            SecurityContextHolder.getContext().getAuthentication();
 
         Long userId;
         try {
             // Design A principal is the Jwt; its subject is the user id.
             var principal = authentication.getPrincipal();
-            String subject = principal instanceof Jwt jwt
-                ? jwt.getSubject()
-                : authentication.getName();
+            String subject =
+                principal instanceof Jwt jwt
+                    ? jwt.getSubject()
+                    : authentication.getName();
             userId = Long.valueOf(subject);
+
+            UserAccount user = userAccountService.getById(userId);
+
+            if (Boolean.TRUE.equals(user.getDisabled())) {
+                throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Invalid username or password"
+                );
+            }
         } catch (NumberFormatException | NullPointerException e) {
             throw new ResponseStatusException(
                 HttpStatus.UNAUTHORIZED,
@@ -100,8 +115,16 @@ public class AuthDelegate implements AuthApiDelegate {
             );
         }
 
-        return ResponseEntity.ok(
-            dtoMapper.toDto(userAccountService.getById(userId))
-        );
+        UserAccount user = userAccountService.getById(userId);
+        // The JWT is stateless: an account disabled after login still holds a
+        // valid signature. /me is where that is caught, matching login's 401.
+        if (Boolean.TRUE.equals(user.getDisabled())) {
+            throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Account is disabled"
+            );
+        }
+
+        return ResponseEntity.ok(dtoMapper.toDto(user));
     }
 }

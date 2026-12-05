@@ -101,8 +101,6 @@ public class SecurityConfig {
                     .requestMatchers("/", "/health")
 
                     .permitAll()
-                    .requestMatchers("/api/auth/me")
-                    .permitAll()
                     .anyRequest()
                     .authenticated()
             )
