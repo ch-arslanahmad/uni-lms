@@ -1,45 +1,71 @@
 # AGENTS.md
 
-Instructions for AI agents working in this repo.
-
-## What this repo is
-
-DBMS + React course project, University of Lahore, Fall 2026. Submission: 2026-12-07.
-
-Graded authority lives in the course briefs: DBMS deliverables (ERD, 3NF, constraints, 50+ rows/table, queries, forms, reports, tests) and React deliverables (3 screens, dynamic route, CRUD list, validated form, shared context).
-
-Application code lives in `frontend/`. Each directory README carries the rules code in that directory must follow; read it before writing code there.
-
-## Scope
-
-Scope was locked after the student UI was merged, then reopened while the teacher branch was being built. Changes are allowed when the previous decision is not better; otherwise remind the user that scope was agreed.
-
-- Current design: 26 tables, FR1–FR23, integrity rules I1–I21, 3NF.
-- Only 3 open items remain: Chen ERD, final forms/reports set, file storage backend.
-- Retake rule is deliberately most-recent-result, NOT the university's better-grade rule. Flag it as a project decision in the final demo.
-- MCQ scores are revealed on submission; written answers and other grades stay hidden until teacher publication. This is the chosen reading of FR4's review policy.
-- The proposal already given to the instructor is reference material only; a resubmission happened, so keep proposals current.
-- Keep proposal documents to the three agreed files. Older drafts and research are history, not scope authority.
-
-## Planned stack
-
-React + TypeScript, Spring Boot + Spring Security, PostgreSQL, Docker Compose.
-
-## Order of work
-
-React frontend on mock data (frontend/README.md Phase 1) → Spring API → database schema. Prove one table through all three layers before feature work.
-
-## Non-obvious rules (from directory READMEs)
-
-- Frontend never connects to PostgreSQL. It talks to backend only; Phase 1 runs on `src/mock/`.
-- Backend: controllers → services → repositories. No SQL in controllers. Atomic ops: grading, CSV import.
-- Database: `schema/` then `seed/` must run on a fresh PostgreSQL alone. Every data rule needs two tests: valid write accepted, invalid write rejected.
-- Business rules needing session context live in backend; everything that must never be false lives in `database/schema/`.
+Instructions for AI agents working in this repo. Each directory README is the authority for code in that directory; read it before changing anything there: [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), [`database/`](database/README.md).
 
 ## Commands
 
-Frontend commands, run in `frontend/`: `npm run lint`, `npx tsc -b`, `npm run build`.
+After cloning, activate the hooks once: `git config core.hooksPath scripts/hooks`. They run on commit/push and will block you:
 
-## Git
+- `pre-commit`: frontend `lint` + `tsc -b` if `frontend/` is staged; backend compile if `backend/` is staged.
+- `commit-msg`: Conventional Commits (`feat|fix|docs|chore|refactor|test|style|build|ci|revert`).
+- `pre-push`: frontend production build and backend package for the parts being pushed.
 
-Use conventional commit messages. Never mention local-only or untracked files in commits.
+Backend, from `backend/`:
+
+```bash
+env -u JWT_SECRET ./mvnw -q spring-boot:run   # unset the shell var: a short JWT_SECRET fails HS256
+./mvnw -q -DskipTests compile
+./mvnw test                                  # only a context-load test exists today
+```
+
+Frontend, from `frontend/`: `npm run lint` (oxlint), `npx tsc -b`, `npm run build`.
+
+Full stack, from the repo root: `docker compose up --build`. For black-box verification run the backend from source, not the container; the image only rebuilds on `up --build`.
+
+## Backend
+
+Contract-first: `backend/openapi.yaml` is the source of truth. Maven generates the `*Api` interfaces, controllers and models into `com.unilms.backend.api` / `com.unilms.backend.model.generated` under `target/generated-sources/openapi`.
+
+- Never edit generated code. Change the YAML, implement the `*ApiDelegate`.
+- Generated controllers inject the delegate bean, which is why `@PreAuthorize` belongs on delegate methods. SpEL parameter names must match the Java parameter names exactly.
+- Roles are `STUDENT | TEACHER | ADMIN` and the JWT claim is uppercase. Write `hasRole('ADMIN')`; Spring adds the `ROLE_` prefix, so `hasRole('ROLE_ADMIN')` never matches.
+- Jackson is v3 (`tools.jackson.databind.ObjectMapper`), not `com.fasterxml.jackson.databind`. Spring Boot 4, Java 21.
+- Errors go through `GlobalExceptionHandler` as the generated `ErrorResponse`; never hand-build error JSON in a handler. Validation → 400, missing row → 404, unique/FK/CHECK violation → 409.
+- MyBatis SQL lives in `src/main/resources/mapper/*.xml` (annotations in the mapper interfaces are also used); `map-underscore-to-camel-case` is on.
+- Add a table through schema, mapper/service and OpenAPI/delegate as one unit. Do not expose a path before its table exists, or vice versa.
+
+## Database
+
+- No migration tool. Edit `database/schema.sql` and `database/seed/seed.sql`, then recreate the volume: `docker compose down -v && docker compose up -d db`. Init scripts only run against an empty data directory.
+- `schema.sql` then `seed/seed.sql` must run on a fresh PostgreSQL with nothing else.
+- Invariants that must never be false live in `schema.sql` (keys, `NOT NULL`, `UNIQUE`, `CHECK`); rules needing a session live in `backend/`.
+- Naming traps: table `departments` is plural, ID columns are singular (`department_id`), the subject code column is `subject_code`, and `program_type` is lowercase (`bs | ms | mphil | phd`).
+- Demo accounts use password `Pass@123`; `admin001` is the admin, `student017` is disabled.
+
+## Frontend
+
+- Phase 1 runs on `src/mock/` and `localStorage`; `src/api/` is the swap point for Phase 2. The browser never talks to PostgreSQL.
+- Stack: React + TypeScript, Tailwind v4, shadcn/ui, React Router v7, oxlint.
+
+## Scope and conventions
+
+- Previous decisions stand unless a change is demonstrably better. Do not silently reopen closed scope.
+- Chosen readings of the brief that must stay: retake uses the most recent result, not the university's better-grade rule; MCQ scores and correct options are revealed on submission while other grades wait for teacher publication; proposals already submitted are reference only.
+- Black-box proof (curl, Postman, browser) is valid test evidence. The only test code is the context-load test.
+- CI (`.github/workflows/ci.yml`) builds the frontend only (`npm ci`, lint, build). Backend correctness is enforced by the local hooks, not CI.
+- No local-state leakage: tracked artifacts (code, comments, docs, commits, PRs) must not name paths that `git ls-files` does not list. Check before citing a path; a path that is untracked or machine-specific stays out.
+- Keep existing prose when editing docs; do not rewrite sections wholesale.
+
+<!-- CODEGRAPH_START -->
+
+## CodeGraph
+
+In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+
+- **MCP tool** (when available): `codegraph_codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
+- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+
+If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
+
+OpenCode puts the MCP server's key in front of each tool's name, so it lists this tool as `codegraph_codegraph_explore` where other agents list `codegraph_explore`; if the server is registered under another key, that key replaces the first `codegraph_`.
+<!-- CODEGRAPH_END -->
