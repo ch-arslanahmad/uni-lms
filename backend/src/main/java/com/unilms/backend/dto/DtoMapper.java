@@ -1,6 +1,9 @@
 package com.unilms.backend.dto;
 
 import com.unilms.backend.model.Department;
+import com.unilms.backend.model.Announcement;
+import com.unilms.backend.model.CourseEvent;
+import com.unilms.backend.model.CourseMaterial;
 import com.unilms.backend.model.Enrollment;
 import com.unilms.backend.model.Program;
 import com.unilms.backend.model.ProgramCurriculum;
@@ -10,6 +13,10 @@ import com.unilms.backend.model.Subject;
 import com.unilms.backend.model.TeacherSection;
 import com.unilms.backend.model.UserAccount;
 import com.unilms.backend.model.generated.DepartmentWrite;
+import com.unilms.backend.model.generated.AnnouncementWrite;
+import com.unilms.backend.model.generated.CourseEventWrite;
+import com.unilms.backend.model.generated.CourseMaterialWrite;
+import com.unilms.backend.model.generated.MaterialType;
 import com.unilms.backend.model.generated.EnrollmentWrite;
 import com.unilms.backend.model.generated.ProgramCurriculumWrite;
 import com.unilms.backend.model.generated.ProgramWrite;
@@ -211,6 +218,72 @@ public class DtoMapper {
         d.setTeacherId(m.getTeacherId());
         d.setAssignedBy(m.getAssignedBy());
         d.setAssignedAt(m.getAssignedAt());
+        return d;
+    }
+
+    public Announcement toModel(AnnouncementWrite w) {
+        var m = new Announcement();
+        m.setTitle(w.getTitle());
+        m.setBody(w.getBody());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Announcement toDto(
+        Announcement m
+    ) {
+        var d = new com.unilms.backend.model.generated.Announcement();
+        d.setAnnouncementId(m.getAnnouncementId());
+        d.setSectionId(m.getSectionId());
+        d.setTitle(m.getTitle());
+        d.setBody(m.getBody());
+        d.setCreatedBy(m.getCreatedBy());
+        d.setCreatedAt(m.getCreatedAt());
+        return d;
+    }
+
+    public CourseMaterial toModel(CourseMaterialWrite w) {
+        var m = new CourseMaterial();
+        m.setName(w.getName());
+        m.setMaterialType(w.getMaterialType().getValue());
+        m.setExternalUrl(w.getExternalUrl());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.CourseMaterial toDto(
+        CourseMaterial m
+    ) {
+        var d = new com.unilms.backend.model.generated.CourseMaterial();
+        d.setMaterialId(m.getMaterialId());
+        d.setSectionId(m.getSectionId());
+        d.setName(m.getName());
+        d.setMaterialType(MaterialType.fromValue(m.getMaterialType()));
+        d.setExternalUrl(m.getExternalUrl());
+        d.setFileId(m.getFileId() != null ? m.getFileId().longValue() : null);
+        d.setUploadedBy(m.getUploadedBy());
+        d.setCreatedAt(m.getCreatedAt());
+        return d;
+    }
+
+    public CourseEvent toModel(CourseEventWrite w) {
+        var m = new CourseEvent();
+        m.setTitle(w.getTitle());
+        m.setStartAt(w.getStartAt());
+        m.setEndAt(w.getEndAt());
+        m.setRoom(w.getRoom());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.CourseEvent toDto(
+        CourseEvent m
+    ) {
+        var d = new com.unilms.backend.model.generated.CourseEvent();
+        d.setEventId(m.getEventId());
+        d.setSectionId(m.getSectionId());
+        d.setTitle(m.getTitle());
+        d.setStartAt(m.getStartAt());
+        d.setEndAt(m.getEndAt());
+        d.setRoom(m.getRoom());
+        d.setCreatedBy(m.getCreatedBy());
         return d;
     }
 
