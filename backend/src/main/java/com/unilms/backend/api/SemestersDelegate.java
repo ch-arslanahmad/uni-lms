@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,12 +31,14 @@ public class SemestersDelegate implements SemestersApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Semester> createSemester(SemesterWrite body) {
         var created = semesterService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Semester> updateSemester(Long semesterId, SemesterWrite body) {
         return ResponseEntity.ok(
             dtoMapper.toDto(semesterService.update(semesterId, dtoMapper.toModel(body)))
@@ -43,6 +46,7 @@ public class SemestersDelegate implements SemestersApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteSemester(Long semesterId) {
         semesterService.delete(semesterId);
         return ResponseEntity.noContent().build();

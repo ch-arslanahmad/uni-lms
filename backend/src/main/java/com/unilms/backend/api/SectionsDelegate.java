@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -31,17 +32,20 @@ public class SectionsDelegate implements SectionsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("@sectionAccessService.canReadSection(#sectionId)")
     public ResponseEntity<Section> getSection(Long sectionId) {
         return ResponseEntity.ok(dtoMapper.toDto(sectionService.getById(sectionId)));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Section> createSection(SectionWrite body) {
         var created = sectionService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Section> updateSection(Long sectionId, SectionWrite body) {
         return ResponseEntity.ok(
             dtoMapper.toDto(sectionService.update(sectionId, dtoMapper.toModel(body)))
@@ -49,6 +53,7 @@ public class SectionsDelegate implements SectionsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteSection(Long sectionId) {
         sectionService.delete(sectionId);
         return ResponseEntity.noContent().build();

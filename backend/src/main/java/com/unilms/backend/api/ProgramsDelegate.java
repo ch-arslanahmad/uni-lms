@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,12 +31,14 @@ public class ProgramsDelegate implements ProgramsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Program> createProgram(ProgramWrite body) {
         var created = programService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Program> updateProgram(Long programId, ProgramWrite body) {
         return ResponseEntity.ok(
             dtoMapper.toDto(programService.update(programId, dtoMapper.toModel(body)))
@@ -43,6 +46,7 @@ public class ProgramsDelegate implements ProgramsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteProgram(Long programId) {
         programService.delete(programId);
         return ResponseEntity.noContent().build();

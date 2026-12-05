@@ -9,6 +9,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,6 +20,7 @@ public class UsersDelegate implements UsersApiDelegate {
     private final DtoMapper dtoMapper;
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<UserAccount>> listUsers(
         Long departmentId,
         Role globalRole,
@@ -33,17 +35,20 @@ public class UsersDelegate implements UsersApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserAccount> getUser(Long userId) {
         return ResponseEntity.ok(dtoMapper.toDto(userAccountService.getById(userId)));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserAccount> createUser(UserAccountWrite body) {
         var created = userAccountService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserAccount> updateUser(Long userId, UserAccountWrite body) {
         return ResponseEntity.ok(
             dtoMapper.toDto(userAccountService.update(userId, dtoMapper.toModel(body)))
@@ -51,6 +56,7 @@ public class UsersDelegate implements UsersApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUser(Long userId) {
         userAccountService.setDisabled(userId, true);
         return ResponseEntity.noContent().build();

@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,6 +19,9 @@ public class EnrollmentsDelegate implements EnrollmentsApiDelegate {
     private final DtoMapper dtoMapper;
 
     @Override
+    @PreAuthorize(
+        "hasRole('ADMIN') or (#studentId != null and @sectionAccessService.isSelf(#studentId))"
+    )
     public ResponseEntity<List<Enrollment>> listEnrollments(Long sectionId, Long studentId) {
         return ResponseEntity.ok(
             enrollmentService.find(null, studentId, sectionId, null).stream()
@@ -27,17 +31,20 @@ public class EnrollmentsDelegate implements EnrollmentsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("@sectionAccessService.canReadEnrollment(#enrollmentId)")
     public ResponseEntity<Enrollment> getEnrollment(Long enrollmentId) {
         return ResponseEntity.ok(dtoMapper.toDto(enrollmentService.getById(enrollmentId)));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Enrollment> createEnrollment(EnrollmentWrite body) {
         var created = enrollmentService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteEnrollment(Long enrollmentId) {
         enrollmentService.delete(enrollmentId);
         return ResponseEntity.noContent().build();

@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,27 +24,41 @@ public class ProgramCurriculumDelegate implements ProgramCurriculumApiDelegate {
         Long subjectId
     ) {
         return ResponseEntity.ok(
-            programCurriculumService.find(null, programId, subjectId, null).stream()
+            programCurriculumService
+                .find(null, programId, subjectId, null)
+                .stream()
                 .map(dtoMapper::toDto)
                 .toList()
         );
     }
 
     @Override
-    public ResponseEntity<ProgramCurriculum> getProgramCurriculum(Long programCurriculumId) {
+    public ResponseEntity<ProgramCurriculum> getProgramCurriculum(
+        Long programCurriculumId
+    ) {
         return ResponseEntity.ok(
-            dtoMapper.toDto(programCurriculumService.getById(programCurriculumId))
+            dtoMapper.toDto(
+                programCurriculumService.getById(programCurriculumId)
+            )
         );
     }
 
     @Override
-    public ResponseEntity<ProgramCurriculum> createProgramCurriculum(ProgramCurriculumWrite body) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ProgramCurriculum> createProgramCurriculum(
+        ProgramCurriculumWrite body
+    ) {
         var created = programCurriculumService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+            dtoMapper.toDto(created)
+        );
     }
 
     @Override
-    public ResponseEntity<Void> deleteProgramCurriculum(Long programCurriculumId) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteProgramCurriculum(
+        Long programCurriculumId
+    ) {
         programCurriculumService.delete(programCurriculumId);
         return ResponseEntity.noContent().build();
     }

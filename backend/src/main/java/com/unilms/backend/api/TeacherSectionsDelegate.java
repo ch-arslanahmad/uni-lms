@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -18,6 +19,9 @@ public class TeacherSectionsDelegate implements TeacherSectionsApiDelegate {
     private final DtoMapper dtoMapper;
 
     @Override
+    @PreAuthorize(
+        "hasRole('ADMIN') or (#teacherId != null and @sectionAccessService.isSelf(#teacherId))"
+    )
     public ResponseEntity<List<TeacherSection>> listTeacherSections(
         Long sectionId,
         Long teacherId
@@ -30,6 +34,7 @@ public class TeacherSectionsDelegate implements TeacherSectionsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("@sectionAccessService.canReadTeacherSection(#teacherSectionId)")
     public ResponseEntity<TeacherSection> getTeacherSection(Long teacherSectionId) {
         return ResponseEntity.ok(
             dtoMapper.toDto(teacherSectionService.getById(teacherSectionId))
@@ -37,12 +42,14 @@ public class TeacherSectionsDelegate implements TeacherSectionsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TeacherSection> createTeacherSection(TeacherSectionWrite body) {
         var created = teacherSectionService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteTeacherSection(Long teacherSectionId) {
         teacherSectionService.delete(teacherSectionId);
         return ResponseEntity.noContent().build();
