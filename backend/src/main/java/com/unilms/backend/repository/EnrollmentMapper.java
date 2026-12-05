@@ -5,6 +5,7 @@ import java.util.List;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.ResultMap;
 import org.apache.ibatis.annotations.Select;
@@ -149,10 +150,10 @@ public interface EnrollmentMapper {
         """
             INSERT INTO enrollment (section_id, student_id, enrolled_at)
             VALUES (#{sectionId}, #{studentId}, #{enrolledAt})
-            RETURNING enrollment_id
         """
     )
-    Long insert(Enrollment enrollment);
+    @Options(useGeneratedKeys = true, keyProperty = "enrollmentId", keyColumn = "enrollment_id")
+    int insert(Enrollment enrollment);
 
     @Insert(
         """

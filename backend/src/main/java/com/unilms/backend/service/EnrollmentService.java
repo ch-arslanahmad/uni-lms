@@ -40,9 +40,10 @@ public class EnrollmentService {
         return enrollmentMapper.count(sectionId, studentId);
     }
 
+    @Transactional
     public Enrollment create(Enrollment enrollment) {
-        Long enrollmentId = enrollmentMapper.insert(enrollment);
-        return getById(enrollmentId);
+        enrollmentMapper.insert(enrollment);
+        return getById(enrollment.getEnrollmentId());
     }
 
     @Transactional
