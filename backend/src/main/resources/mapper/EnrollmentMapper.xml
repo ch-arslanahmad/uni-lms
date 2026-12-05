@@ -7,6 +7,10 @@
         <id property="enrollmentId" column="enrollment_id"/>
         <result property="enrolledAt" column="enrolled_at"/>
         <result property="semesterNo" column="semester_no"/>
+        <!-- The join aliases the raw FKs; without these the flat ids stay null
+             and ownership checks read null instead of the real section/student. -->
+        <result property="sectionId" column="section_section_id"/>
+        <result property="studentId" column="student_user_id"/>
 
         <association property="section" javaType="com.unilms.backend.model.Section">
             <id property="sectionId" column="section_section_id"/>
