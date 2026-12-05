@@ -16,6 +16,9 @@ public class EnrollmentService {
     private final EnrollmentMapper enrollmentMapper;
 
     public boolean exists(Long sectionId, Long studentId) {
+        if (sectionId == null || studentId == null) {
+            return false;
+        }
         return enrollmentMapper.exists(sectionId, studentId);
     }
 

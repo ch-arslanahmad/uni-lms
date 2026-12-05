@@ -30,18 +30,13 @@ public interface EnrollmentMapper {
         SELECT EXISTS (
             SELECT 1
             FROM enrollment
-            WHERE
-            <choose>
-                <when test="sectionId != null">
-                    section_id = #{sectionId}
-                </when>
-                <when test="studentId != null">
-                    student_id = #{studentId}
-                </when>
-                <otherwise>
-                    1 = 1
-                </otherwise>
-            </choose>
+            WHERE 1 = 1
+            <if test="sectionId != null">
+                AND section_id = #{sectionId}
+            </if>
+            <if test="studentId != null">
+                AND student_id = #{studentId}
+            </if>
         )
         </script>
         """
@@ -135,18 +130,13 @@ public interface EnrollmentMapper {
         <script>
         SELECT COUNT(*)
         FROM enrollment
-        WHERE
-        <choose>
-            <when test="sectionId != null">
-                section_id = #{sectionId}
-            </when>
-            <when test="studentId != null">
-                student_id = #{studentId}
-            </when>
-            <otherwise>
-                1 = 1
-            </otherwise>
-        </choose>
+        WHERE 1 = 1
+        <if test="sectionId != null">
+            AND section_id = #{sectionId}
+        </if>
+        <if test="studentId != null">
+            AND student_id = #{studentId}
+        </if>
         </script>
         """
     )
