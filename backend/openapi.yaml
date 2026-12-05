@@ -660,6 +660,10 @@ paths:
     get:
       tags: [Sections]
       summary: List sections
+      description: >
+        Admins see every section, teachers see the sections they are assigned to,
+        students see the sections they are enrolled in. The query parameters
+        narrow that set; they never widen it.
       operationId: listSections
       parameters:
         - name: subjectId

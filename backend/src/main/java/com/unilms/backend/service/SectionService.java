@@ -20,9 +20,16 @@ public class SectionService {
         Long programId,
         Long subjectId,
         String termYear,
-        Long teacherId
+        Long memberId
     ) {
-        return sectionMapper.find(sectionId, semesterId, programId, subjectId, termYear, teacherId);
+        return sectionMapper.find(
+            sectionId,
+            semesterId,
+            programId,
+            subjectId,
+            termYear,
+            memberId
+        );
     }
 
     public Section getById(Long sectionId) {

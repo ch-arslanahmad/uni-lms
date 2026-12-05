@@ -1,5 +1,6 @@
 package com.unilms.backend.api;
 
+import com.unilms.backend.config.security.SectionAccessService;
 import com.unilms.backend.dto.DtoMapper;
 import com.unilms.backend.model.generated.Section;
 import com.unilms.backend.model.generated.SectionWrite;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Component;
 public class SectionsDelegate implements SectionsApiDelegate {
 
     private final SectionService sectionService;
+    private final SectionAccessService sectionAccessService;
     private final DtoMapper dtoMapper;
 
     @Override
@@ -25,7 +27,9 @@ public class SectionsDelegate implements SectionsApiDelegate {
         Long programId
     ) {
         return ResponseEntity.ok(
-            sectionService.find(null, semesterId, programId, subjectId, null, null).stream()
+            sectionAccessService
+                .listReadable(semesterId, programId, subjectId)
+                .stream()
                 .map(dtoMapper::toDto)
                 .toList()
         );

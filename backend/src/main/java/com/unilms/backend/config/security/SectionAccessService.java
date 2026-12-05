@@ -1,8 +1,10 @@
 package com.unilms.backend.config.security;
 
+import com.unilms.backend.model.Section;
 import com.unilms.backend.service.EnrollmentService;
 import com.unilms.backend.service.SectionService;
 import com.unilms.backend.service.TeacherSectionService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -49,6 +51,40 @@ public class SectionAccessService {
             .contains(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
+    /**
+     * Sections the caller may see in a list: every section for an admin, and
+     * only the sections the caller belongs to otherwise. Membership is a
+     * teacher assignment or a student enrollment, so one id covers both.
+     */
+    public List<Section> listReadable(
+        Long semesterId,
+        Long programId,
+        Long subjectId
+    ) {
+        if (isAdmin()) {
+            return sectionService.find(
+                null,
+                semesterId,
+                programId,
+                subjectId,
+                null,
+                null
+            );
+        }
+        Long current = userId();
+        if (current == null) {
+            return List.of();
+        }
+        return sectionService.find(
+            null,
+            semesterId,
+            programId,
+            subjectId,
+            null,
+            current
+        );
+    }
+
     public boolean isSelf(Long id) {
         if (id == null) {
             return false;
@@ -76,8 +112,8 @@ public class SectionAccessService {
             return false;
         }
 
-        return !sectionService
-            .find(sectionId, null, null, null, null, current)
+        return !teacherSectionService
+            .find(null, sectionId, current)
             .isEmpty();
     }
 

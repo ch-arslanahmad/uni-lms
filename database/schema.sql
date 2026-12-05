@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS section (
     section_code TEXT NOT NULL,
     results_published_at TIMESTAMPTZ,
     published_by INTEGER REFERENCES user_account (user_id),
-    UNIQUE (semester_id, subject_id, section_code), -- unique per subject in a semester, but repeats across subjects avoids duplicate class groups
+    UNIQUE (program_id, semester_id, subject_id, section_code), -- one row per course, term, program and class group
     CONSTRAINT section_code_not_blank CHECK (section_code ~ '\S'),
     CONSTRAINT result_must_have_valid_date_publisher CHECK (
         (results_published_at IS NULL AND published_by IS NULL)
@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS section (
 COMMENT ON TABLE section IS
     'One course offered to one class group in one term. A class group is identified by (program_id, semester_id, section_code) and has no row of its own.';
 COMMENT ON COLUMN section.section_code IS
-    'Class-group label (J, K, L, ...) this course is taught to. Unique per (semester_id, subject_id) only, so it repeats across subjects.';
+    'Class-group label (J, K, L, ...) this course is taught to. Unique per (program_id, semester_id, subject_id), so the same label repeats across subjects for one class group and may be reused by another program.';
 
 CREATE TABLE IF NOT EXISTS program_curriculum (
     program_curriculum_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

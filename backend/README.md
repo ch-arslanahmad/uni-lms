@@ -11,12 +11,93 @@ Spring Boot API between the React app and PostgreSQL.
 ## Current state
 
 - Spring Boot scaffold, nine academic models, nine MyBatis mappers and the `Role` type handler are present.
-- 18 endpoints serve CRUD for the nine academic tables; controllers, services, delegates and DTO mapping are wired.
-- Authentication and RBAC are not implemented yet; every endpoint is currently open.
-- Next step: login, bearer token, profile endpoint, and role/section authorization rules.
+- 20 paths serve the API: CRUD for the nine academic tables, plus login and profile.
+- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 31 per-method role and ownership checks across the nine resource delegates. The auth delegate has none, because login is the only public path.
+- `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
+- Next step: course content, timetable and the datesheet flag.
 
 ## Rules
 
 - No SQL in controllers. Controllers → services → repositories.
 - Business rules that need session context live here; everything that must never be false lives in `../database/`.
 - The frontend never connects to PostgreSQL directly.
+
+## Authentication
+
+- `POST /api/auth/login` is the only public endpoint. It accepts a username **or** an email plus a password.
+- Login returns a HS256 JWT: `sub` = user id, `username`, `role`, `exp` = 2 hours. The server sets it as the httpOnly `jwt_token` cookie and returns the same token in the body; the cookie is what `CookieBearerTokenResolver` reads on later requests.
+- The API is stateless. No session is created and nothing is stored server-side to revoke: the token lives at most 2 hours, and the client logs out by discarding it or clearing the cookie.
+- An unknown login, a wrong password, and a disabled account all return the **same** 401 body. A different response per case is an account-enumeration oracle.
+- `GET /api/auth/me` loads the row by the id in the token, so the returned role and disabled flag are current, never a copy of the claim.
+
+## Delivery sequence
+
+Implementation follows dependency order. A module begins only after its prerequisites have been verified. Modules that share a session are built in the order listed.
+
+| Module                                                  | Scope                                                                       | Prerequisites |
+| ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------- |
+| 0 Core sync                                             | Baseline schema and API alignment                                           | None          |
+| 1 Authentication and role-based access control          | Login, profile, and per-method authorization                                | 0             |
+| 2 Course content, timetable, and datesheet flag         | Announcements, materials, events, timetable, and datesheet publication      | 1             |
+| 3 Assessments, submissions, grading, and datesheet view | Grade categories, assessments, submissions, grading, and result publication | 1, 2          |
+| 4 File storage                                          | MinIO object storage and file attachments                                   | 2, 3          |
+| 5 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
+| 6 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
+| 7 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |
+
+Modules 2 and 3 share a session because the dependency is direct: Module 3 needs `semester.datesheet_published`, so it starts only after Module 2 is verified.
+
+Module 3 shares a session with Module 2 only, for the reason above. Modules 4 and 7 are never paired with other work. Module 4 adds an external service and alters tables created by Modules 2 and 3. Module 7 verifies the figures Module 3 produced, so pairing it would hide which layer is wrong.
+
+## Status codes
+
+| Status | Meaning                                                                                  |
+| ------ | ---------------------------------------------------------------------------------------- |
+| 400    | The request body is missing a required field or fails validation                         |
+| 401    | No token, malformed token, bad signature, expired token, or login rejected               |
+| 403    | Authenticated, but the role or ownership rule refused                                    |
+| 404    | The path or the row does not exist                                                       |
+| 409    | The write conflicts with existing data: a unique key, a foreign key, or a database check |
+
+## Testing
+
+Proof does not require test code. With the app running from source
+
+```bash
+env -u JWT_SECRET ./mvnw -q spring-boot:run
+```
+
+every rule here can be checked black-box with `curl`, an HTTP client such as Postman, or a browser:
+
+```bash
+curl -c /tmp/admin.jar -H 'Content-Type: application/json' \
+  -d '{"login":"admin001","password":"Pass@123"}' http://localhost:8080/api/auth/login
+curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/users
+```
+
+`-c` stores the `jwt_token` cookie, `-b` sends it back. Automated tests are still worth having for regression, but a recorded curl run is valid proof for the Module 1 checks: login 200, wrong password 401, disabled account 401, student write 403, unassigned teacher 403, unenrolled student 403, missing id 404.
+
+## Authorization matrix
+
+| Resource                                                      | Read                                                                                                       | Write (POST / PUT / DELETE) |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------- |
+| departments, programs, subjects, program_curricula, semesters | any authenticated role                                                                                     | admin only                  |
+| users                                                         | admin only                                                                                                 | admin only                  |
+| sections | admin: every section; teacher: the sections assigned to them; student: the sections they are enrolled in | admin only |
+| teacher_sections                                              | admin, and the teacher named in the row                                                                    | admin only                  |
+| enrollments                                                   | admin, the student named in the row, or a teacher of its section                                           | admin only                  |
+
+A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
+
+## Ownership rules
+
+- Teacher: `teacher_section.teacher_id` must match the caller.
+- Student: `enrollment.student_id` must match the caller.
+- Both are expressed once, on the method, through a Spring bean that answers a boolean. They cannot live in the URL rules: a URL pattern sees neither the path variable nor the database.
+- A resource that exists returns 403 to a caller who does not own it, and 404 only when the id never existed.
+
+## Decisions
+
+- JWT only, no refresh tokens. Refresh needs storage, rotation and revocation; none of it is used before the 24-hour submission window ends.
+- The revocation trade-off: disabling an account takes effect at next login, and an already-issued token lives at most 2 hours. Stated, not hidden.
+- `JWT_SECRET` is read from the environment; a development-only fallback exists so the app starts on a fresh checkout.

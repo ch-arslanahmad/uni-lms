@@ -41,9 +41,15 @@ public interface SectionMapper {
             <if test="programId != null">AND s.program_id = #{programId}</if>
             <if test="subjectId != null">AND s.subject_id = #{subjectId}</if>
             <if test="termYear != null">AND sem.term_year = #{termYear}</if>
-            <if test="teacherId != null">AND EXISTS (
-                SELECT 1 FROM teacher_section ts
-                WHERE ts.section_id = s.section_id AND ts.teacher_id = #{teacherId}
+            <if test="memberId != null">AND (
+                EXISTS (
+                    SELECT 1 FROM teacher_section ts
+                    WHERE ts.section_id = s.section_id AND ts.teacher_id = #{memberId}
+                )
+                OR EXISTS (
+                    SELECT 1 FROM enrollment e
+                    WHERE e.section_id = s.section_id AND e.student_id = #{memberId}
+                )
             )</if>
         </where>
         ORDER BY s.section_code
@@ -56,7 +62,7 @@ public interface SectionMapper {
         @Param("programId") Long programId,
         @Param("subjectId") Long subjectId,
         @Param("termYear") String termYear,
-        @Param("teacherId") Long teacherId
+        @Param("memberId") Long memberId
     );
 
     @Insert(
