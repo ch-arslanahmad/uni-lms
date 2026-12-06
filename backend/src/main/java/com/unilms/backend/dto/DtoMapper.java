@@ -11,6 +11,7 @@ import com.unilms.backend.model.Section;
 import com.unilms.backend.model.Semester;
 import com.unilms.backend.model.Subject;
 import com.unilms.backend.model.TeacherSection;
+import com.unilms.backend.model.TimetableSlot;
 import com.unilms.backend.model.UserAccount;
 import com.unilms.backend.model.generated.DepartmentWrite;
 import com.unilms.backend.model.generated.AnnouncementWrite;
@@ -25,6 +26,8 @@ import com.unilms.backend.model.generated.SectionWrite;
 import com.unilms.backend.model.generated.SemesterWrite;
 import com.unilms.backend.model.generated.SubjectWrite;
 import com.unilms.backend.model.generated.TeacherSectionWrite;
+import com.unilms.backend.model.generated.TimetableDay;
+import com.unilms.backend.model.generated.TimetableSlotWrite;
 import com.unilms.backend.model.generated.UserAccountWrite;
 import org.springframework.stereotype.Component;
 
@@ -312,6 +315,27 @@ public class DtoMapper {
         d.setSubjectTitle(m.getSubjectTitle());
         d.setCreditHours(m.getCreditHours());
         d.setSemesterNo(m.getSemesterNo());
+        return d;
+    }
+
+    public TimetableSlot toModel(TimetableSlotWrite w) {
+        var m = new TimetableSlot();
+        m.setSectionId(w.getSectionId());
+        m.setDayOfWeek(w.getDayOfWeek().getValue());
+        m.setStartTime(java.time.LocalTime.parse(w.getStartTime()));
+        m.setEndTime(java.time.LocalTime.parse(w.getEndTime()));
+        m.setRoom(w.getRoom());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.TimetableSlot toDto(TimetableSlot m) {
+        var d = new com.unilms.backend.model.generated.TimetableSlot();
+        d.setSlotId(m.getSlotId());
+        d.setSectionId(m.getSectionId());
+        d.setDayOfWeek(TimetableDay.fromValue(m.getDayOfWeek()));
+        d.setStartTime(m.getStartTime().toString());
+        d.setEndTime(m.getEndTime().toString());
+        d.setRoom(m.getRoom());
         return d;
     }
 }
