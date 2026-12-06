@@ -376,19 +376,18 @@ JOIN teacher_section ts
 -- ---------------------------------------------------------------------------
 -- timetable_slot (60): one weekday slot per section, Monday to Friday
 -- ---------------------------------------------------------------------------
-INSERT INTO timetable_slot (section_id, day_of_week, time_slot, room)
+INSERT INTO timetable_slot (section_id, day_of_week, start_time, end_time, room)
 SELECT
     sec.section_id,
     (ARRAY[
         'monday', 'tuesday', 'wednesday', 'thursday', 'friday'
     ])[((i - 1) % 5) + 1],
     (ARRAY[
-        '09:00-10:30',
-        '10:30-12:00',
-        '12:30-14:00',
-        '14:00-15:30',
-        '15:30-17:00'
-    ])[((i - 1) % 5) + 1],
+        '09:00', '10:30', '12:30', '14:00', '15:30'
+    ]::time[])[((i - 1) % 5) + 1],
+    (ARRAY[
+        '10:30', '12:00', '14:00', '15:30', '17:00'
+    ]::time[])[((i - 1) % 5) + 1],
     'Room ' || (200 + i)
 FROM generate_series(1, 60) AS i
 JOIN section sec

@@ -1,6 +1,11 @@
 -- uni-lms PostgreSQL schema.
--- DDL only: tables, keys and column-level constraints.
+-- Tables, keys and constraints, plus the timetable overlap trigger.
 -- Role-only checks are deferred to the trigger checkpoint.
+
+-- Timetable overlap rule: enforced twice on purpose. A trigger at the bottom of
+-- this file implements the check taught in class; an exclusion constraint on
+-- timetable_slot states the same rule declaratively, enabled by btree_gist.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- Academic structure
 
@@ -178,7 +183,61 @@ CREATE TABLE IF NOT EXISTS timetable_slot (
             'friday', 'saturday', 'sunday'
         )
     ),
-    time_slot TEXT NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
     room TEXT,
-    CONSTRAINT timetable_time_slot_not_blank CHECK (time_slot ~ '\S')
-);;
+    CONSTRAINT timetable_end_after_start CHECK (end_time > start_time),
+    -- Prevent overlapping slots for one section on one weekday.
+    -- The fixed date turns TIME values into a range;
+    -- btree_gist supplies equality support for section_id and day_of_week in this GiST exclusion constraint.
+    CONSTRAINT timetable_section_no_overlap EXCLUDE USING gist (
+        section_id WITH =,
+        day_of_week WITH =,
+        tsrange(
+            DATE '2000-01-01' + start_time, -- date is irrelevant, just a fixed date to convert TIME to TIMESTAMP
+            DATE '2000-01-01' + end_time
+        ) WITH &&
+    )
+);
+
+-- More conventional implementation of the same rule: serialize timetable writes for a section, then reject an overlapping slot.
+-- The exclusion constraint above remains as PostgreSQL's declarative safeguard; the redundancy is intentional so both approaches are present in the project (for learning purposes).
+CREATE OR REPLACE FUNCTION reject_overlapping_timetable_slot()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Concurrent writes for the same section wait here, so the second check sees the first transaction's committed slot.
+    PERFORM 1
+    FROM section
+    WHERE section_id = NEW.section_id
+    FOR UPDATE;
+    -- we use PERFORM because we don't need the result, just the lock this provides (in MYSQL we would use SELECT ... FOR UPDATE)
+
+    IF EXISTS (
+        SELECT 1
+        FROM timetable_slot existing
+        WHERE existing.section_id = NEW.section_id
+          AND existing.day_of_week = NEW.day_of_week
+          AND existing.slot_id IS DISTINCT FROM NEW.slot_id
+          AND tsrange(
+                DATE '2000-01-01' + existing.start_time,
+                DATE '2000-01-01' + existing.end_time
+              ) && tsrange(
+                DATE '2000-01-01' + NEW.start_time,
+                DATE '2000-01-01' + NEW.end_time
+              )
+    ) THEN
+        RAISE EXCEPTION 'timetable slot overlaps another slot for this section and weekday'
+            USING ERRCODE = '23P01';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER timetable_slot_reject_overlap
+BEFORE INSERT OR UPDATE OF section_id, day_of_week, start_time, end_time
+ON timetable_slot
+FOR EACH ROW
+EXECUTE FUNCTION reject_overlapping_timetable_slot();
