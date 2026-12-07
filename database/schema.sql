@@ -2,9 +2,8 @@
 -- Tables, keys and constraints, plus the timetable overlap trigger.
 -- Role-only checks are deferred to the trigger checkpoint.
 
--- Timetable overlap rule: enforced twice on purpose. A trigger at the bottom of
--- this file implements the check taught in class; an exclusion constraint on
--- timetable_slot states the same rule declaratively, enabled by btree_gist.
+-- Class schedule overlap is checked by a trigger and GiST exclusion constraints.
+-- btree_gist supplies scalar equality support for the exclusion constraints.
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- Academic structure
@@ -132,50 +131,45 @@ COMMENT ON TABLE teacher_section IS
 COMMENT ON COLUMN teacher_section.teacher_id IS
     'Teacher assigned to this section row. One row per teacher, so a section may have several teachers.';
 
--- Course content, timetable and the semester datesheet flag
+-- Course content, timetable and the exam datesheet
 
 CREATE TABLE IF NOT EXISTS announcement (
     announcement_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
     title TEXT NOT NULL,
     body TEXT NOT NULL,
-    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
-    created_at TIMESTAMPTZ NOT NULL,
+    posted_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    posted_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT announcement_title_not_blank CHECK (title ~ '\S'),
     CONSTRAINT announcement_body_not_blank CHECK (body ~ '\S')
 );
 
-CREATE TABLE IF NOT EXISTS course_material (
-    material_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    section_id INTEGER NOT NULL REFERENCES section (section_id),
-    name TEXT NOT NULL,
-    material_type TEXT NOT NULL CHECK (material_type IN ('link', 'file')),
-    external_url TEXT,
-    file_id INTEGER, -- nullable; the stored_file FK lands in Module 4
-    uploaded_by INTEGER NOT NULL REFERENCES user_account (user_id),
-    created_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT material_name_not_blank CHECK (name ~ '\S'),
-    -- A file material gets its CHECK when stored_file exists.
-    CONSTRAINT material_link_requires_url CHECK (
-        material_type <> 'link' OR external_url IS NOT NULL
-    )
-);
-
-CREATE TABLE IF NOT EXISTS course_event (
-    event_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS learning_material (
+    learning_material_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
     title TEXT NOT NULL,
-    start_at TIMESTAMPTZ NOT NULL,
-    end_at TIMESTAMPTZ NOT NULL,
-    room TEXT,
-    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
-    CONSTRAINT event_title_not_blank CHECK (title ~ '\S'),
-    CONSTRAINT event_end_not_before_start CHECK (end_at >= start_at)
+    link_url TEXT,
+    posted_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    posted_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT learning_material_title_not_blank CHECK (title ~ '\S')
 );
 
-CREATE TABLE IF NOT EXISTS timetable_slot (
-    slot_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS calendar_event (
+    calendar_event_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    starts_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    room TEXT,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT calendar_event_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT calendar_event_end_after_start CHECK (ends_at > starts_at)
+);
+
+CREATE TABLE IF NOT EXISTS class_schedule (
+    class_schedule_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    teacher_id INTEGER NOT NULL REFERENCES user_account (user_id),
     day_of_week TEXT NOT NULL CHECK (
         day_of_week IN (
             'monday', 'tuesday', 'wednesday', 'thursday',
@@ -185,23 +179,36 @@ CREATE TABLE IF NOT EXISTS timetable_slot (
     start_time TIME NOT NULL,
     end_time TIME NOT NULL,
     room TEXT,
-    CONSTRAINT timetable_end_after_start CHECK (end_time > start_time),
-    -- Prevent overlapping slots for one section on one weekday.
-    -- The fixed date turns TIME values into a range;
-    -- btree_gist supplies equality support for section_id and day_of_week in this GiST exclusion constraint.
-    CONSTRAINT timetable_section_no_overlap EXCLUDE USING gist (
+    effective_from DATE NOT NULL,
+    effective_until DATE,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT class_schedule_end_after_start CHECK (end_time > start_time),
+    CONSTRAINT class_schedule_valid_effective_dates CHECK (
+        effective_until IS NULL OR effective_until >= effective_from
+    ),
+    CONSTRAINT class_schedule_section_no_overlap EXCLUDE USING gist (
         section_id WITH =,
         day_of_week WITH =,
-        tsrange(
-            DATE '2000-01-01' + start_time, -- date is irrelevant, just a fixed date to convert TIME to TIMESTAMP
-            DATE '2000-01-01' + end_time
-        ) WITH &&
-    )
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ),
+    CONSTRAINT class_schedule_teacher_no_overlap EXCLUDE USING gist (
+        teacher_id WITH =,
+        day_of_week WITH =,
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ),
+    CONSTRAINT class_schedule_room_no_overlap EXCLUDE USING gist (
+        room WITH =,
+        day_of_week WITH =,
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ) WHERE (room IS NOT NULL)
 );
 
--- More conventional implementation of the same rule: serialize timetable writes for a section, then reject an overlapping slot.
--- The exclusion constraint above remains as PostgreSQL's declarative safeguard; the redundancy is intentional so both approaches are present in the project (for learning purposes).
-CREATE OR REPLACE FUNCTION reject_overlapping_timetable_slot()
+-- Serialize writes for a section and reject overlapping weekly schedule slots.
+-- The section exclusion constraint above remains an independent safeguard.
+CREATE OR REPLACE FUNCTION reject_overlapping_class_schedule()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
@@ -215,10 +222,12 @@ BEGIN
 
     IF EXISTS (
         SELECT 1
-        FROM timetable_slot existing
+        FROM class_schedule existing
         WHERE existing.section_id = NEW.section_id
           AND existing.day_of_week = NEW.day_of_week
-          AND existing.slot_id IS DISTINCT FROM NEW.slot_id
+          AND existing.class_schedule_id IS DISTINCT FROM NEW.class_schedule_id
+          AND daterange(existing.effective_from, existing.effective_until, '[]')
+              && daterange(NEW.effective_from, NEW.effective_until, '[]')
           AND tsrange(
                 DATE '2000-01-01' + existing.start_time,
                 DATE '2000-01-01' + existing.end_time
@@ -227,7 +236,7 @@ BEGIN
                 DATE '2000-01-01' + NEW.end_time
               )
     ) THEN
-        RAISE EXCEPTION 'timetable slot overlaps another slot for this section and weekday'
+        RAISE EXCEPTION 'class schedule overlaps another slot for this section and weekday'
             USING ERRCODE = '23P01';
     END IF;
 
@@ -235,11 +244,11 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER timetable_slot_reject_overlap
-BEFORE INSERT OR UPDATE OF section_id, day_of_week, start_time, end_time
-ON timetable_slot
+CREATE TRIGGER class_schedule_reject_overlap
+BEFORE INSERT OR UPDATE OF section_id, day_of_week, start_time, end_time, effective_from, effective_until
+ON class_schedule
 FOR EACH ROW
-EXECUTE FUNCTION reject_overlapping_timetable_slot();
+EXECUTE FUNCTION reject_overlapping_class_schedule();
 
 -- Exam datesheet: the mid/final schedule the admin defines and publishes.
 -- The semester, class code (<subject_code>-<section_code>) and weekday are

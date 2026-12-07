@@ -312,7 +312,7 @@ JOIN user_account a
 -- ---------------------------------------------------------------------------
 -- announcement (60): one per section, written by that section's teacher
 -- ---------------------------------------------------------------------------
-INSERT INTO announcement (section_id, title, body, created_by, created_at)
+INSERT INTO announcement (section_id, title, body, posted_by, posted_at)
 SELECT
     sec.section_id,
     'Announcement ' || i || ' for ' || sec.section_code,
@@ -326,20 +326,15 @@ JOIN teacher_section ts
     ON ts.section_id = sec.section_id;
 
 -- ---------------------------------------------------------------------------
--- course_material (60): alternating links and files (file_id waits for Module 4)
+-- learning_material (60): one linked item per section
 -- ---------------------------------------------------------------------------
-INSERT INTO course_material (
-    section_id, name, material_type, external_url, file_id, uploaded_by, created_at
+INSERT INTO learning_material (
+    section_id, title, link_url, posted_by, posted_at
 )
 SELECT
     sec.section_id,
-    CASE WHEN i % 2 = 1 THEN 'Reading material ' ELSE 'Lecture slides ' END || i,
-    CASE WHEN i % 2 = 1 THEN 'link' ELSE 'file' END,
-    CASE
-        WHEN i % 2 = 1
-            THEN 'https://resources.example.edu/' || sec.section_code || '/' || i
-    END,
-    NULL,
+    'Reading material ' || i,
+    'https://resources.example.edu/' || sec.section_code || '/' || i,
     ts.teacher_id,
     TIMESTAMPTZ '2025-09-02 10:00:00+00' + (i || ' days')::interval
 FROM generate_series(1, 60) AS i
@@ -349,10 +344,10 @@ JOIN teacher_section ts
     ON ts.section_id = sec.section_id;
 
 -- ---------------------------------------------------------------------------
--- course_event (60): makeup classes and review sessions, always end >= start
+-- calendar_event (60): makeup classes and review sessions, end after start
 -- ---------------------------------------------------------------------------
-INSERT INTO course_event (
-    section_id, title, start_at, end_at, room, created_by
+INSERT INTO calendar_event (
+    section_id, title, starts_at, ends_at, room, created_by
 )
 SELECT
     sec.section_id,
@@ -369,11 +364,15 @@ JOIN teacher_section ts
     ON ts.section_id = sec.section_id;
 
 -- ---------------------------------------------------------------------------
--- timetable_slot (60): one weekday slot per section, Monday to Friday
+-- class_schedule (60): one recurring weekly slot per section
 -- ---------------------------------------------------------------------------
-INSERT INTO timetable_slot (section_id, day_of_week, start_time, end_time, room)
+INSERT INTO class_schedule (
+    section_id, teacher_id, day_of_week, start_time, end_time, room,
+    effective_from, effective_until, created_by
+)
 SELECT
     sec.section_id,
+    ts.teacher_id,
     (ARRAY[
         'monday', 'tuesday', 'wednesday', 'thursday', 'friday'
     ])[((i - 1) % 5) + 1],
@@ -383,10 +382,17 @@ SELECT
     (ARRAY[
         '10:30', '12:00', '14:00', '15:30', '17:00'
     ]::time[])[((i - 1) % 5) + 1],
-    'Room ' || (200 + i)
+    'Room ' || (200 + i),
+    sem.start_date,
+    sem.end_date,
+    adm.user_id
 FROM generate_series(1, 60) AS i
 JOIN section sec
-    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0');
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN semester sem ON sem.semester_id = sec.semester_id
+JOIN teacher_section ts ON ts.section_id = sec.section_id
+CROSS JOIN user_account adm
+WHERE adm.username = 'admin001';
 
 -- ---------------------------------------------------------------------------
 -- exam_datesheet (60): one midterm and one final for 30 sections.
