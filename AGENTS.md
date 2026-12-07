@@ -2,6 +2,12 @@
 
 Instructions for AI agents working in this repo. Each directory README is the authority for code in that directory; read it before changing anything there: [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), [`database/`](database/README.md).
 
+## What this repo is
+
+DBMS + React course project, Submission deadline: 2026-12-07.
+
+Graded authority is the course briefs (DBMS deliverables; React deliverables). The repo docs describe the implementation, not the grading contract. Current status lives in [`README.md`](README.md); the module order lives in [`backend/README.md`](backend/README.md) under "Delivery sequence".
+
 ## Commands
 
 After cloning, activate the hooks once: `git config core.hooksPath scripts/hooks`. They run on commit/push and will block you:
@@ -36,7 +42,7 @@ Contract-first: `backend/openapi.yaml` is the source of truth. Maven generates t
 
 ## Database
 
-- No migration tool. Edit `database/schema.sql` and `database/seed/seed.sql`, then recreate the volume: `docker compose down -v && docker compose up -d db`. Init scripts only run against an empty data directory.
+- During development, edit `database/schema.sql` and `database/seed/seed.sql` directly, then recreate the Docker database volume: `docker compose down -v && docker compose up -d db`. Init scripts only run against an empty data directory.
 - `schema.sql` then `seed/seed.sql` must run on a fresh PostgreSQL with nothing else.
 - Invariants that must never be false live in `schema.sql` (keys, `NOT NULL`, `UNIQUE`, `CHECK`); rules needing a session live in `backend/`.
 - Naming traps: table `departments` is plural, ID columns are singular (`department_id`), the subject code column is `subject_code`, and `program_type` is lowercase (`bs | ms | mphil | phd`).
@@ -68,4 +74,6 @@ In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the re
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 
 OpenCode puts the MCP server's key in front of each tool's name, so it lists this tool as `codegraph_codegraph_explore` where other agents list `codegraph_explore`; if the server is registered under another key, that key replaces the first `codegraph_`.
+
+If outdated index then run in CLI, `codegraph sync`.
 <!-- CODEGRAPH_END -->
