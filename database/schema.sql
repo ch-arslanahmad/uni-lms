@@ -280,3 +280,235 @@ COMMENT ON TABLE exam_datesheet IS
     'Centrally defined midterm and final datesheet. Entries are visible to teachers and students only after publication.';
 COMMENT ON COLUMN exam_datesheet.section_id IS
     'Course offering whose exam is scheduled. One midterm and one final per section.';
+
+-- Assignments and submissions
+
+-- Per-section grading scheme: which categories exist for a class section and what percent each is worth.
+-- (set by teacher)
+CREATE TABLE IF NOT EXISTS assessment_weight (
+    assessment_weight_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    category_name TEXT NOT NULL CHECK (category_name IN ('assignments', 'lab', 'quiz', 'project', 'midterm', 'final')),
+    weight_percent NUMERIC(5, 2) NOT NULL CHECK (weight_percent >= 1 AND weight_percent <= 100),
+    UNIQUE (section_id, category_name)
+);
+
+COMMENT ON TABLE assessment_weight IS
+    'Per-section weight category. A section''s rows must total 100 percent; the sum is checked in the service, not here. Display order is the vocabulary order in the CHECK above; the view owns presentation.';
+
+-- General assignments and labs: a deliverable students hand in as a file or physically, with its opens time and due date.
+CREATE TABLE IF NOT EXISTS assignment (
+    assignment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    assessment_weight_id INTEGER NOT NULL REFERENCES assessment_weight (assessment_weight_id),
+    title TEXT NOT NULL CHECK (title ~ '\S'),
+    instructions TEXT,
+    max_marks NUMERIC(5, 2) NOT NULL CHECK (max_marks > 0),
+    opens_at TIMESTAMPTZ NOT NULL,
+    deadline TIMESTAMPTZ NOT NULL,
+    published_at TIMESTAMPTZ,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    -- constraint to keep the due date at or after the opens time
+    CONSTRAINT assignment_deadline_window CHECK (opens_at <= deadline)
+);
+
+-- Assessments: quizzes, midterms, finals and projects, and the attempts made against them.
+
+-- A quiz, midterm, final or project, run either as questions (mcq) or as paper/upload work.
+CREATE TABLE IF NOT EXISTS assessment (
+    assessment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    assessment_weight_id INTEGER NOT NULL REFERENCES assessment_weight (assessment_weight_id),
+    title TEXT NOT NULL,
+    instructions TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('quiz', 'midterm', 'final', 'project')),
+    mode TEXT NOT NULL CHECK (mode IN ('mcq', 'upload', 'paper')),
+    physical_room TEXT,
+    max_marks NUMERIC(5, 2) NOT NULL CHECK (max_marks > 0),
+    opens_at TIMESTAMPTZ NOT NULL,
+    deadline TIMESTAMPTZ NOT NULL,
+    published_at TIMESTAMPTZ,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT assessment_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT assessment_deadline_window CHECK (opens_at <= deadline),
+    CONSTRAINT assessment_midterm_final_paper CHECK (kind NOT IN ('midterm', 'final') OR mode = 'paper'),
+    CONSTRAINT assessment_physical_room CHECK (
+        (mode = 'paper' AND physical_room IS NOT NULL AND physical_room ~ '\S') OR
+        (mode <> 'paper' AND physical_room IS NULL)
+    )
+);
+
+-- One question of an assessment: its type, prompt and marks. Not MCQ-only: an
+-- mcq question has rows in assessment_option and is answered through
+-- assessment_option_id, a written question is answered through text_answer,
+-- and an attachment question is answered with files through assessment_answer_id.
+-- Midterm and final papers are constrained to mode 'paper' on the assessment row.
+CREATE TABLE IF NOT EXISTS assessment_question (
+    assessment_question_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assessment_id INTEGER NOT NULL REFERENCES assessment (assessment_id),
+    question_type TEXT NOT NULL CHECK (question_type IN ('mcq', 'written', 'attachment')),
+    prompt TEXT NOT NULL,
+    marks NUMERIC(5, 2) NOT NULL CHECK (marks > 0),
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT assessment_question_prompt_not_blank CHECK (prompt ~ '\S')
+);
+
+-- One choice of an mcq question. is_correct marks the right option so the
+-- attempt can be auto-marked; written and attachment questions have no rows here.
+CREATE TABLE IF NOT EXISTS assessment_option (
+    assessment_option_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assessment_question_id INTEGER NOT NULL REFERENCES assessment_question (assessment_question_id),
+    label TEXT NOT NULL,
+    is_correct BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT assessment_option_label_not_blank CHECK (label ~ '\S')
+);
+
+-- attempt of assessment (quiz, project, mid/finals); submitted_at NULL means still in progress.
+CREATE TABLE IF NOT EXISTS assessment_attempt (
+    assessment_attempt_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assessment_id INTEGER NOT NULL REFERENCES assessment (assessment_id),
+    student_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    submitted_at TIMESTAMPTZ, -- NULL while the attempt is in progress
+    UNIQUE (assessment_id, student_id) -- one attempt per student per assessment
+);
+
+-- One answer to one question in one attempt: an mcq answer sets
+-- assessment_option_id, a written answer sets text_answer, an attachment answer
+-- leaves both unset and attaches files through assessment_answer_id. Also carries
+-- marks_awarded and the teacher's comment.
+CREATE TABLE IF NOT EXISTS assessment_answer (
+    assessment_answer_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assessment_attempt_id INTEGER NOT NULL REFERENCES assessment_attempt (assessment_attempt_id),
+    assessment_question_id INTEGER NOT NULL REFERENCES assessment_question (assessment_question_id),
+    assessment_option_id INTEGER REFERENCES assessment_option (assessment_option_id), -- set by mcq answers
+    text_answer TEXT, -- set by written answers
+    marks_awarded NUMERIC(5, 2) NOT NULL DEFAULT 0 CHECK (marks_awarded >= 0),
+    comment TEXT,
+    CONSTRAINT assessment_answer_payload_not_both CHECK (
+        NOT (assessment_option_id IS NOT NULL AND text_answer IS NOT NULL)
+    ),
+    UNIQUE (assessment_attempt_id, assessment_question_id)
+);
+
+-- What an assignment or assessment demands of the student, one row per demand:
+-- written and attachment are separate rows, so one item can require both.
+-- Exactly one parent (assignment or assessment) is enforced here.
+CREATE TABLE IF NOT EXISTS requirement (
+    requirement_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assignment_id INTEGER REFERENCES assignment (assignment_id),
+    assessment_id INTEGER REFERENCES assessment (assessment_id),
+    requirement_type TEXT NOT NULL CHECK (requirement_type IN ('written', 'attachment')),
+    is_required BOOLEAN NOT NULL,
+    CONSTRAINT requirement_exactly_one_parent CHECK (
+        (assignment_id IS NOT NULL AND assessment_id IS NULL)
+        OR
+        (assignment_id IS NULL AND assessment_id IS NOT NULL)
+
+        -- PostgreSQL specfic syntax
+        -- returns the number of non-null values isn the list of columns,
+        -- 1 means only 1 non-null value needed.
+        -- same as the above constraint
+        -- num_nonnulls(assignment_id, assessment_id) = 1
+    ),
+    -----
+
+    UNIQUE(assignment_id, requirement_type), -- so that one assignment can have at most one written and one attachment requirement
+    UNIQUE(assessment_id, requirement_type) -- so that one assessment can have at most one written and one attachment requirement
+
+);
+
+-- One approved per-student deadline override on an assignment.
+CREATE TABLE IF NOT EXISTS deadline_extension (
+    deadline_extension_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assignment_id INTEGER NOT NULL REFERENCES assignment (assignment_id),
+    student_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    extended_until TIMESTAMPTZ NOT NULL,
+    approved_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    approved_at TIMESTAMPTZ NOT NULL,
+    reason TEXT NOT NULL,
+    CONSTRAINT deadline_extension_reason_not_blank CHECK (reason ~ '\S'),
+    UNIQUE (assignment_id, student_id)
+);
+
+-- One student's delivered work against an assignment.
+CREATE TABLE IF NOT EXISTS assignment_submission (
+    submission_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    assignment_id INTEGER NOT NULL REFERENCES assignment (assignment_id),
+    student_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    submission_mode TEXT NOT NULL CHECK (submission_mode IN ('upload', 'physical')),
+    first_submitted_at TIMESTAMPTZ NOT NULL,
+    submitted_at TIMESTAMPTZ NOT NULL,
+    is_locked BOOLEAN NOT NULL DEFAULT FALSE,
+    CONSTRAINT assignment_submission_first_before_submitted CHECK (first_submitted_at <= submitted_at),
+
+    UNIQUE (assignment_id, student_id)
+
+);
+
+-- The mark recorded for one submission, with its publication state and any correction stamp.
+CREATE TABLE IF NOT EXISTS grade (
+    grade_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id INTEGER NOT NULL REFERENCES assignment_submission (submission_id),
+    graded_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    marks_awarded NUMERIC(5, 2) NOT NULL CHECK (marks_awarded >= 0),
+    feedback TEXT,
+    graded_at TIMESTAMPTZ NOT NULL,
+    published_at TIMESTAMPTZ,
+    updated_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    updated_at TIMESTAMPTZ NOT NULL,
+
+    UNIQUE(submission_id)
+
+);
+
+-- The oral defense, part of the parent grading which are physical submission (assignment, lab, project, assessment).
+-- A physical assignment viva points at the assignment_submission, a project viva at the assessment_attempt.
+-- Exactly one parent and at most one viva per parent are enforced here.
+-- Required before publication for physical assignments and projects: a row must
+-- exist. status 'absent' records a missed viva and contributes 0 marks.
+CREATE TABLE IF NOT EXISTS viva_record (
+    viva_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id INTEGER REFERENCES assignment_submission (submission_id), -- physical assignment viva
+    assessment_attempt_id INTEGER REFERENCES assessment_attempt (assessment_attempt_id), -- project viva
+    teacher_id INTEGER NOT NULL REFERENCES user_account (user_id), -- who conducted or recorded the absence
+    status TEXT NOT NULL CHECK (status IN ('conducted', 'absent')),
+    conducted_at TIMESTAMPTZ, -- NULL when status = 'absent'
+    marks_awarded NUMERIC(5, 2) NOT NULL CHECK (marks_awarded >= 0),
+    room TEXT,
+    comment TEXT,
+    CONSTRAINT viva_record_status_consistency CHECK (
+        (status = 'conducted' AND conducted_at IS NOT NULL) OR
+        (status = 'absent' AND conducted_at IS NULL AND marks_awarded = 0)
+    ),
+    CONSTRAINT viva_record_exactly_one_parent CHECK (num_nonnulls(submission_id, assessment_attempt_id) = 1),
+
+    UNIQUE (submission_id), -- so that one viva per physical assignment submission
+    UNIQUE (assessment_attempt_id) -- so that one viva per assessment/assignment
+);
+
+-- File metadata; exactly one parent is enforced here:
+-- assignment_submission or assessment_answer for students, assessment
+-- (a teacher-posted file) or learning_material (course material) for teachers;
+-- the bytes live in object storage, never in this database.
+CREATE TABLE IF NOT EXISTS file_record (
+    file_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    submission_id INTEGER REFERENCES assignment_submission (submission_id) ,
+    assessment_answer_id INTEGER REFERENCES assessment_answer (assessment_answer_id),
+    assessment_id INTEGER REFERENCES assessment (assessment_id),
+    learning_material_id INTEGER REFERENCES learning_material (learning_material_id),
+    original_name TEXT NOT NULL,
+    stored_location TEXT,
+    mime_type TEXT NOT NULL,
+    byte_size INTEGER NOT NULL CHECK (byte_size >= 0),
+    sha256 TEXT NOT NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT file_record_original_name_not_blank CHECK (original_name ~ '\S'),
+    CONSTRAINT file_record_mime_type_not_blank CHECK (mime_type ~ '\S'),
+    CONSTRAINT file_record_sha256_not_blank CHECK (sha256 ~ '\S'),
+    CONSTRAINT file_record_exactly_one_parent CHECK (
+        num_nonnulls(submission_id, assessment_answer_id, assessment_id, learning_material_id) = 1
+    ),
+    -- seperately added for readability
+    UNIQUE (submission_id),
+    UNIQUE (assessment_answer_id)
+);
