@@ -62,7 +62,6 @@ CREATE TABLE IF NOT EXISTS semester (
     start_date DATE NOT NULL,
     end_date DATE NOT NULL,
     is_active BOOLEAN NOT NULL,
-    datesheet_published BOOLEAN NOT NULL DEFAULT false,
     term_year TEXT GENERATED ALWAYS AS (
         CASE
             WHEN EXTRACT(MONTH FROM start_date) BETWEEN 1 AND 3 THEN 'winter'
@@ -241,3 +240,34 @@ BEFORE INSERT OR UPDATE OF section_id, day_of_week, start_time, end_time
 ON timetable_slot
 FOR EACH ROW
 EXECUTE FUNCTION reject_overlapping_timetable_slot();
+
+-- Exam datesheet: the mid/final schedule the admin defines and publishes.
+-- The semester, class code (<subject_code>-<section_code>) and weekday are
+-- derived from the section and exam_date, so none are stored.
+CREATE TABLE IF NOT EXISTS exam_datesheet (
+    exam_datesheet_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL,
+    exam_type TEXT NOT NULL CHECK (exam_type IN ('midterm', 'final')),
+    exam_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    room TEXT NOT NULL,
+    published_at TIMESTAMPTZ,
+    published_by INTEGER REFERENCES user_account (user_id),
+    CONSTRAINT exam_datesheet_section_fk
+        FOREIGN KEY (section_id)
+        REFERENCES section (section_id) ON DELETE RESTRICT,
+    CONSTRAINT exam_datesheet_end_after_start CHECK (end_time > start_time),
+    -- One midterm and one final per course offering.
+    CONSTRAINT exam_datesheet_one_per_type UNIQUE (section_id, exam_type),
+    -- Publication is both columns or neither.
+    CONSTRAINT exam_datesheet_publish_pair CHECK (
+        (published_at IS NULL AND published_by IS NULL)
+        OR (published_at IS NOT NULL AND published_by IS NOT NULL)
+    )
+);
+
+COMMENT ON TABLE exam_datesheet IS
+    'Centrally defined midterm and final datesheet. Entries are visible to teachers and students only after publication.';
+COMMENT ON COLUMN exam_datesheet.section_id IS
+    'Course offering whose exam is scheduled. One midterm and one final per section.';

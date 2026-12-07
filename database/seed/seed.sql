@@ -310,11 +310,6 @@ JOIN user_account a
     ON a.username = 'admin001';
 
 -- ---------------------------------------------------------------------------
--- semester datesheet flag: the active term has its exam datesheet published
--- ---------------------------------------------------------------------------
-UPDATE semester SET datesheet_published = true WHERE is_active;
-
--- ---------------------------------------------------------------------------
 -- announcement (60): one per section, written by that section's teacher
 -- ---------------------------------------------------------------------------
 INSERT INTO announcement (section_id, title, body, created_by, created_at)
@@ -392,5 +387,55 @@ SELECT
 FROM generate_series(1, 60) AS i
 JOIN section sec
     ON sec.section_code = 'SEC' || lpad(i::text, 3, '0');
+
+-- ---------------------------------------------------------------------------
+-- exam_datesheet (60): one midterm and one final for 30 sections.
+-- Rows for an active semester are published, so the public datesheet has data.
+-- ---------------------------------------------------------------------------
+INSERT INTO exam_datesheet (
+    section_id, exam_type, exam_date, start_time, end_time, room,
+    published_at, published_by
+)
+SELECT
+    sec.section_id,
+    'midterm',
+    sem.start_date + 45,
+    TIME '09:00',
+    TIME '11:00',
+    'Room ' || (300 + sec.section_id::int),
+    CASE WHEN sem.is_active THEN TIMESTAMPTZ '2025-11-01 09:00:00+00' END,
+    CASE WHEN sem.is_active THEN adm.user_id END
+FROM (
+    SELECT section_id, semester_id
+    FROM section
+    ORDER BY section_id
+    LIMIT 30
+) AS sec
+JOIN semester sem ON sem.semester_id = sec.semester_id
+CROSS JOIN (
+    SELECT user_id FROM user_account WHERE username = 'admin001'
+) AS adm
+
+UNION ALL
+
+SELECT
+    sec.section_id,
+    'final',
+    sem.start_date + 105,
+    TIME '14:00',
+    TIME '16:00',
+    'Room ' || (400 + sec.section_id::int),
+    CASE WHEN sem.is_active THEN TIMESTAMPTZ '2025-11-01 09:00:00+00' END,
+    CASE WHEN sem.is_active THEN adm.user_id END
+FROM (
+    SELECT section_id, semester_id
+    FROM section
+    ORDER BY section_id
+    LIMIT 30
+) AS sec
+JOIN semester sem ON sem.semester_id = sec.semester_id
+CROSS JOIN (
+    SELECT user_id FROM user_account WHERE username = 'admin001'
+) AS adm;
 
 COMMIT;
