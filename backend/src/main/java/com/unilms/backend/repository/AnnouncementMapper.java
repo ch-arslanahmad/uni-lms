@@ -16,7 +16,8 @@ public interface AnnouncementMapper {
 
     @Select(
         """
-        SELECT announcement_id, section_id, title, body, created_by, created_at
+        SELECT announcement_id, section_id, title, body,
+               posted_by AS created_by, posted_at AS created_at
         FROM announcement
         WHERE section_id = #{sectionId}
         ORDER BY created_at DESC, announcement_id DESC
@@ -26,7 +27,8 @@ public interface AnnouncementMapper {
 
     @Select(
         """
-        SELECT announcement_id, section_id, title, body, created_by, created_at
+        SELECT announcement_id, section_id, title, body,
+               posted_by AS created_by, posted_at AS created_at
         FROM announcement
         WHERE announcement_id = #{announcementId}
         """
@@ -35,7 +37,7 @@ public interface AnnouncementMapper {
 
     @Insert(
         """
-        INSERT INTO announcement (section_id, title, body, created_by, created_at)
+        INSERT INTO announcement (section_id, title, body, posted_by, posted_at)
         VALUES (#{sectionId}, #{title}, #{body}, #{createdBy}, #{createdAt})
         """
     )

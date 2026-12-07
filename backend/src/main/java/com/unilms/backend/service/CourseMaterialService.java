@@ -28,6 +28,15 @@ public class CourseMaterialService {
     }
 
     public CourseMaterial create(CourseMaterial material) {
+        if (
+            "link".equals(material.getMaterialType())
+                && (material.getExternalUrl() == null || material.getExternalUrl().isBlank())
+        ) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "A link material requires a URL"
+            );
+        }
         materialMapper.insert(material);
         return getById(material.getMaterialId());
     }

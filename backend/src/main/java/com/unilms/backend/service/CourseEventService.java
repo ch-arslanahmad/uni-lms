@@ -28,12 +28,14 @@ public class CourseEventService {
     }
 
     public CourseEvent create(CourseEvent event) {
+        validateRange(event);
         eventMapper.insert(event);
         return getById(event.getEventId());
     }
 
     public CourseEvent update(Long eventId, CourseEvent event) {
         event.setEventId(eventId);
+        validateRange(event);
         if (eventMapper.update(event) == 0) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
@@ -41,6 +43,15 @@ public class CourseEventService {
             );
         }
         return getById(eventId);
+    }
+
+    private void validateRange(CourseEvent event) {
+        if (!event.getEndAt().isAfter(event.getStartAt())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "End time must be after start time"
+            );
+        }
     }
 
     public void delete(Long eventId) {

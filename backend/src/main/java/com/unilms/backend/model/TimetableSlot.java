@@ -2,6 +2,7 @@ package com.unilms.backend.model;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import lombok.Data;
 
@@ -13,6 +14,9 @@ public class TimetableSlot {
     @NotNull(message = "Section ID is required")
     private Long sectionId;
 
+    @NotNull(message = "Teacher ID is required")
+    private Long teacherId;
+
     @NotBlank(message = "Day of week is required")
     private String dayOfWeek;
 
@@ -23,4 +27,11 @@ public class TimetableSlot {
     private LocalTime endTime;
 
     private String room;
+
+    @NotNull(message = "Effective start date is required")
+    private LocalDate effectiveFrom;
+
+    private LocalDate effectiveUntil;
+
+    private Long createdBy; // set from the authenticated admin
 }

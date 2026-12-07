@@ -16,8 +16,9 @@ public interface CourseEventMapper {
 
     @Select(
         """
-        SELECT event_id, section_id, title, start_at, end_at, room, created_by
-        FROM course_event
+        SELECT calendar_event_id AS event_id, section_id, title,
+               starts_at AS start_at, ends_at AS end_at, room, created_by
+        FROM calendar_event
         WHERE section_id = #{sectionId}
         ORDER BY start_at, event_id
         """
@@ -26,17 +27,18 @@ public interface CourseEventMapper {
 
     @Select(
         """
-        SELECT event_id, section_id, title, start_at, end_at, room, created_by
-        FROM course_event
-        WHERE event_id = #{eventId}
+        SELECT calendar_event_id AS event_id, section_id, title,
+               starts_at AS start_at, ends_at AS end_at, room, created_by
+        FROM calendar_event
+        WHERE calendar_event_id = #{eventId}
         """
     )
     Optional<CourseEvent> findById(@Param("eventId") Long eventId);
 
     @Insert(
         """
-        INSERT INTO course_event (
-            section_id, title, start_at, end_at, room, created_by
+        INSERT INTO calendar_event (
+            section_id, title, starts_at, ends_at, room, created_by
         )
         VALUES (
             #{sectionId}, #{title}, #{startAt}, #{endAt}, #{room}, #{createdBy}
@@ -46,22 +48,22 @@ public interface CourseEventMapper {
     @Options(
         useGeneratedKeys = true,
         keyProperty = "eventId",
-        keyColumn = "event_id"
+        keyColumn = "calendar_event_id"
     )
     int insert(CourseEvent event);
 
     @Update(
         """
-        UPDATE course_event
+        UPDATE calendar_event
         SET title = #{title},
-            start_at = #{startAt},
-            end_at = #{endAt},
+            starts_at = #{startAt},
+            ends_at = #{endAt},
             room = #{room}
-        WHERE event_id = #{eventId}
+        WHERE calendar_event_id = #{eventId}
         """
     )
     int update(CourseEvent event);
 
-    @Delete("DELETE FROM course_event WHERE event_id = #{eventId}")
+    @Delete("DELETE FROM calendar_event WHERE calendar_event_id = #{eventId}")
     int delete(@Param("eventId") Long eventId);
 }

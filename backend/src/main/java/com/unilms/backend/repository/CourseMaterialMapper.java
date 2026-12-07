@@ -13,45 +13,41 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface CourseMaterialMapper {
 
+    String SELECT_COLUMNS = """
+        learning_material_id AS material_id, section_id, title AS name,
+        CASE WHEN link_url IS NULL THEN 'file' ELSE 'link' END AS material_type,
+        link_url AS external_url, NULL::integer AS file_id,
+        posted_by AS uploaded_by, posted_at AS created_at
+        """;
+
     @Select(
-        """
-        SELECT material_id, section_id, name, material_type, external_url, file_id,
-               uploaded_by, created_at
-        FROM course_material
-        WHERE section_id = #{sectionId}
-        ORDER BY created_at DESC, material_id DESC
-        """
+        "SELECT " + SELECT_COLUMNS + " FROM learning_material WHERE section_id = #{sectionId} " +
+        "ORDER BY posted_at DESC, learning_material_id DESC"
     )
     List<CourseMaterial> findBySectionId(@Param("sectionId") Long sectionId);
 
     @Select(
-        """
-        SELECT material_id, section_id, name, material_type, external_url, file_id,
-               uploaded_by, created_at
-        FROM course_material
-        WHERE material_id = #{materialId}
-        """
+        "SELECT " + SELECT_COLUMNS + " FROM learning_material WHERE learning_material_id = #{materialId}"
     )
     Optional<CourseMaterial> findById(@Param("materialId") Long materialId);
 
     @Insert(
         """
-        INSERT INTO course_material (
-            section_id, name, material_type, external_url, file_id, uploaded_by, created_at
-        )
+        INSERT INTO learning_material (section_id, title, link_url, posted_by, posted_at)
         VALUES (
-            #{sectionId}, #{name}, #{materialType}, #{externalUrl}, #{fileId}, #{uploadedBy},
-            #{createdAt}
+            #{sectionId}, #{name},
+            CASE WHEN #{materialType} = 'link' THEN #{externalUrl} ELSE NULL END,
+            #{uploadedBy}, #{createdAt}
         )
         """
     )
     @Options(
         useGeneratedKeys = true,
         keyProperty = "materialId",
-        keyColumn = "material_id"
+        keyColumn = "learning_material_id"
     )
     int insert(CourseMaterial material);
 
-    @Delete("DELETE FROM course_material WHERE material_id = #{materialId}")
+    @Delete("DELETE FROM learning_material WHERE learning_material_id = #{materialId}")
     int delete(@Param("materialId") Long materialId);
 }

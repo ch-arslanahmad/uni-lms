@@ -4,8 +4,7 @@ info:
   version: 0.1.0
   description: >
     OpenAPI 3.0 specification for the University LMS Spring Boot backend,
-    covering the nine core academic models currently defined in
-    com.unilms.backend.model.
+    covering core academic records and the proposal-aligned Module 2 workflows.
 
 servers:
   - url: http://localhost:8080
@@ -26,6 +25,8 @@ tags:
     description: Mapping of subjects to program semesters
   - name: Semesters
     description: Academic terms / semesters
+  - name: Datesheet
+    description: Admin-managed midterm/final entries with public published-date reads
   - name: Sections
     description: Course sections per subject, semester, and program
   - name: Announcements
@@ -35,7 +36,7 @@ tags:
   - name: Events
     description: Section events such as review sessions and makeup classes
   - name: Timetable
-    description: Recurring weekly class schedule slots per section
+    description: Recurring weekly class schedules with assigned teacher and effective dates
   - name: TeacherSections
     description: Teacher assignments to sections
   - name: Enrollments
@@ -662,6 +663,182 @@ paths:
           description: Semester deleted
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/datesheet:
+    get:
+      tags: [Datesheet]
+      summary: List published midterm and final exam dates
+      operationId: listPublishedDatesheet
+      security: []
+      parameters:
+        - name: semesterId
+          in: query
+          schema:
+            type: integer
+            format: int64
+        - name: examType
+          in: query
+          schema:
+            type: string
+            enum: [midterm, final]
+      responses:
+        "200":
+          description: Published datesheet entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExamDatesheet"
+
+  /api/sections/{sectionId}/datesheet:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Datesheet]
+      summary: List datesheet entries for a section
+      operationId: listSectionDatesheet
+      responses:
+        "200":
+          description: Datesheet entries, including unpublished rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExamDatesheet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Datesheet]
+      summary: Add a midterm or final exam date for a section
+      operationId: createExamDatesheetEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamDatesheetWrite"
+      responses:
+        "201":
+          description: Datesheet entry created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamDatesheet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/datesheet/{examDatesheetId}:
+    parameters:
+      - name: examDatesheetId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    put:
+      tags: [Datesheet]
+      summary: Update an exam datesheet entry
+      operationId: updateExamDatesheetEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamDatesheetWrite"
+      responses:
+        "200":
+          description: Datesheet entry updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamDatesheet"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      tags: [Datesheet]
+      summary: Delete an exam datesheet entry
+      operationId: deleteExamDatesheetEntry
+      responses:
+        "204":
+          description: Datesheet entry deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/semesters/{semesterId}/datesheet/publish:
+    parameters:
+      - $ref: "#/components/parameters/SemesterId"
+    post:
+      tags: [Datesheet]
+      summary: Publish a semester datesheet
+      description: Publishes all entries for the semester; an empty datesheet cannot be published.
+      operationId: publishDatesheet
+      responses:
+        "200":
+          description: Published entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExamDatesheet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/semesters/{semesterId}/datesheet/retract:
+    parameters:
+      - $ref: "#/components/parameters/SemesterId"
+    post:
+      tags: [Datesheet]
+      summary: Retract a semester datesheet
+      description: Clears publication metadata from all entries for the semester.
+      operationId: retractDatesheet
+      responses:
+        "200":
+          description: Retracted entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExamDatesheet"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -1372,6 +1549,12 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Authenticated but not allowed to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     NotFound:
       description: Resource not found
       content:
@@ -1710,6 +1893,10 @@ components:
           type: string
           nullable: true
           readOnly: true
+        datesheetPublished:
+          type: boolean
+          description: Derived true when this semester has at least one published exam_datesheet entry; not stored on semester.
+          readOnly: true
 
     SemesterWrite:
       type: object
@@ -1941,6 +2128,92 @@ components:
           type: string
           format: date-time
 
+    ExamType:
+      type: string
+      enum: [midterm, final]
+
+    ExamDatesheet:
+      type: object
+      required:
+        - examDatesheetId
+        - semesterId
+        - sectionId
+        - examType
+        - examDate
+        - startTime
+        - endTime
+        - room
+      properties:
+        examDatesheetId:
+          type: integer
+          format: int64
+          readOnly: true
+        semesterId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        examType:
+          $ref: "#/components/schemas/ExamType"
+        examDate:
+          type: string
+          format: date
+        startTime:
+          type: string
+          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+        endTime:
+          type: string
+          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+        room:
+          type: string
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        publishedBy:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        classCode:
+          type: string
+          readOnly: true
+        dayOfWeek:
+          type: string
+          readOnly: true
+        subjectCode:
+          type: string
+          readOnly: true
+        subjectTitle:
+          type: string
+          readOnly: true
+
+    ExamDatesheetWrite:
+      type: object
+      required: [examType, examDate, startTime, endTime, room]
+      properties:
+        examType:
+          $ref: "#/components/schemas/ExamType"
+        examDate:
+          type: string
+          format: date
+        startTime:
+          type: string
+          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+        endTime:
+          type: string
+          format: time
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+        room:
+          type: string
+          minLength: 1
+
     Announcement:
       type: object
       required:
@@ -2102,18 +2375,16 @@ components:
 
     TimetableSlot:
       type: object
-      required:
-        - slotId
-        - sectionId
-        - dayOfWeek
-        - startTime
-        - endTime
+      required: [slotId, sectionId, teacherId, dayOfWeek, startTime, endTime, effectiveFrom, createdBy]
       properties:
         slotId:
           type: integer
           format: int64
           readOnly: true
         sectionId:
+          type: integer
+          format: int64
+        teacherId:
           type: integer
           format: int64
         dayOfWeek:
@@ -2131,16 +2402,26 @@ components:
         room:
           type: string
           nullable: true
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveUntil:
+          type: string
+          format: date
+          nullable: true
+        createdBy:
+          type: integer
+          format: int64
+          readOnly: true
 
     TimetableSlotWrite:
       type: object
-      required:
-        - sectionId
-        - dayOfWeek
-        - startTime
-        - endTime
+      required: [sectionId, teacherId, dayOfWeek, startTime, endTime, effectiveFrom]
       properties:
         sectionId:
+          type: integer
+          format: int64
+        teacherId:
           type: integer
           format: int64
         dayOfWeek:
@@ -2157,6 +2438,13 @@ components:
           example: "10:30:00"
         room:
           type: string
+          nullable: true
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveUntil:
+          type: string
+          format: date
           nullable: true
 
     TimetableDay:

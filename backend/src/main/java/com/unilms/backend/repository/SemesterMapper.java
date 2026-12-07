@@ -17,7 +17,13 @@ public interface SemesterMapper {
     @Select(
         """
         <script>
-        SELECT semester_id, semester_no, start_date, end_date, is_active AS is_current, term_year
+        SELECT semester_id, semester_no, start_date, end_date, is_active AS is_current, term_year,
+               EXISTS (
+                   SELECT 1 FROM exam_datesheet ed
+                   JOIN section sec ON sec.section_id = ed.section_id
+                   WHERE sec.semester_id = semester.semester_id
+                     AND ed.published_at IS NOT NULL
+               ) AS datesheet_published
         FROM semester
         <where>
             <if test="semesterId != null">AND semester_id = #{semesterId}</if>

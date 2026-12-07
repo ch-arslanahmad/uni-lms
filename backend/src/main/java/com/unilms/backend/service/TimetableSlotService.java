@@ -40,12 +40,7 @@ public class TimetableSlotService {
     }
 
     public TimetableSlot create(TimetableSlot slot) {
-        if (!slot.getEndTime().isAfter(slot.getStartTime())) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "End time must be after start time"
-            );
-        }
+        validateSlot(slot);
         timetableSlotMapper.insert(slot);
         return getById(slot.getSlotId());
     }
@@ -53,12 +48,7 @@ public class TimetableSlotService {
     public TimetableSlot update(Long slotId, TimetableSlot slot) {
         slot.setSlotId(slotId);
 
-        if (!slot.getEndTime().isAfter(slot.getStartTime())) {
-            throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "End time must be after start time"
-            );
-        }
+        validateSlot(slot);
 
         if (timetableSlotMapper.update(slot) == 0) {
             throw new ResponseStatusException(
@@ -67,6 +57,24 @@ public class TimetableSlotService {
             );
         }
         return getById(slotId);
+    }
+
+    private void validateSlot(TimetableSlot slot) {
+        if (!slot.getEndTime().isAfter(slot.getStartTime())) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "End time must be after start time"
+            );
+        }
+        if (
+            slot.getEffectiveUntil() != null
+                && slot.getEffectiveUntil().isBefore(slot.getEffectiveFrom())
+        ) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Effective end date must be on or after effective start date"
+            );
+        }
     }
 
     public void delete(Long slotId) {
