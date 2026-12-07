@@ -1,6 +1,10 @@
 -- uni-lms PostgreSQL schema.
--- DDL only: tables, keys and column-level constraints.
+-- Tables, keys and constraints, plus the timetable overlap trigger.
 -- Role-only checks are deferred to the trigger checkpoint.
+
+-- Class schedule overlap is checked by a trigger and GiST exclusion constraints.
+-- btree_gist supplies scalar equality support for the exclusion constraints.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
 
 -- Academic structure
 
@@ -126,3 +130,153 @@ COMMENT ON TABLE teacher_section IS
     'Teacher of one course in one section. This is instructional responsibility, not a class-adviser role.';
 COMMENT ON COLUMN teacher_section.teacher_id IS
     'Teacher assigned to this section row. One row per teacher, so a section may have several teachers.';
+
+-- Course content, timetable and the exam datesheet
+
+CREATE TABLE IF NOT EXISTS announcement (
+    announcement_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    posted_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    posted_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT announcement_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT announcement_body_not_blank CHECK (body ~ '\S')
+);
+
+CREATE TABLE IF NOT EXISTS learning_material (
+    learning_material_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    link_url TEXT,
+    posted_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    posted_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT learning_material_title_not_blank CHECK (title ~ '\S')
+);
+
+CREATE TABLE IF NOT EXISTS calendar_event (
+    calendar_event_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    title TEXT NOT NULL,
+    starts_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    room TEXT,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT calendar_event_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT calendar_event_end_after_start CHECK (ends_at > starts_at)
+);
+
+CREATE TABLE IF NOT EXISTS class_schedule (
+    class_schedule_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    teacher_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    day_of_week TEXT NOT NULL CHECK (
+        day_of_week IN (
+            'monday', 'tuesday', 'wednesday', 'thursday',
+            'friday', 'saturday', 'sunday'
+        )
+    ),
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    room TEXT,
+    effective_from DATE NOT NULL,
+    effective_until DATE,
+    created_by INTEGER NOT NULL REFERENCES user_account (user_id),
+    CONSTRAINT class_schedule_end_after_start CHECK (end_time > start_time),
+    CONSTRAINT class_schedule_valid_effective_dates CHECK (
+        effective_until IS NULL OR effective_until >= effective_from
+    ),
+    CONSTRAINT class_schedule_section_no_overlap EXCLUDE USING gist (
+        section_id WITH =,
+        day_of_week WITH =,
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ),
+    CONSTRAINT class_schedule_teacher_no_overlap EXCLUDE USING gist (
+        teacher_id WITH =,
+        day_of_week WITH =,
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ),
+    CONSTRAINT class_schedule_room_no_overlap EXCLUDE USING gist (
+        room WITH =,
+        day_of_week WITH =,
+        daterange(effective_from, effective_until, '[]') WITH &&,
+        tsrange(DATE '2000-01-01' + start_time, DATE '2000-01-01' + end_time) WITH &&
+    ) WHERE (room IS NOT NULL)
+);
+
+-- Serialize writes for a section and reject overlapping weekly schedule slots.
+-- The section exclusion constraint above remains an independent safeguard.
+CREATE OR REPLACE FUNCTION reject_overlapping_class_schedule()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    -- Concurrent writes for the same section wait here, so the second check sees the first transaction's committed slot.
+    PERFORM 1
+    FROM section
+    WHERE section_id = NEW.section_id
+    FOR UPDATE;
+    -- we use PERFORM because we don't need the result, just the lock this provides (in MYSQL we would use SELECT ... FOR UPDATE)
+
+    IF EXISTS (
+        SELECT 1
+        FROM class_schedule existing
+        WHERE existing.section_id = NEW.section_id
+          AND existing.day_of_week = NEW.day_of_week
+          AND existing.class_schedule_id IS DISTINCT FROM NEW.class_schedule_id
+          AND daterange(existing.effective_from, existing.effective_until, '[]')
+              && daterange(NEW.effective_from, NEW.effective_until, '[]')
+          AND tsrange(
+                DATE '2000-01-01' + existing.start_time,
+                DATE '2000-01-01' + existing.end_time
+              ) && tsrange(
+                DATE '2000-01-01' + NEW.start_time,
+                DATE '2000-01-01' + NEW.end_time
+              )
+    ) THEN
+        RAISE EXCEPTION 'class schedule overlaps another slot for this section and weekday'
+            USING ERRCODE = '23P01';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER class_schedule_reject_overlap
+BEFORE INSERT OR UPDATE OF section_id, day_of_week, start_time, end_time, effective_from, effective_until
+ON class_schedule
+FOR EACH ROW
+EXECUTE FUNCTION reject_overlapping_class_schedule();
+
+-- Exam datesheet: the mid/final schedule the admin defines and publishes.
+-- The semester, class code (<subject_code>-<section_code>) and weekday are
+-- derived from the section and exam_date, so none are stored.
+CREATE TABLE IF NOT EXISTS exam_datesheet (
+    exam_datesheet_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL,
+    exam_type TEXT NOT NULL CHECK (exam_type IN ('midterm', 'final')),
+    exam_date DATE NOT NULL,
+    start_time TIME NOT NULL,
+    end_time TIME NOT NULL,
+    room TEXT NOT NULL,
+    published_at TIMESTAMPTZ,
+    published_by INTEGER REFERENCES user_account (user_id),
+    CONSTRAINT exam_datesheet_section_fk
+        FOREIGN KEY (section_id)
+        REFERENCES section (section_id) ON DELETE RESTRICT,
+    CONSTRAINT exam_datesheet_end_after_start CHECK (end_time > start_time),
+    -- One midterm and one final per course offering.
+    CONSTRAINT exam_datesheet_one_per_type UNIQUE (section_id, exam_type),
+    -- Publication is both columns or neither.
+    CONSTRAINT exam_datesheet_publish_pair CHECK (
+        (published_at IS NULL AND published_by IS NULL)
+        OR (published_at IS NOT NULL AND published_by IS NOT NULL)
+    )
+);
+
+COMMENT ON TABLE exam_datesheet IS
+    'Centrally defined midterm and final datesheet. Entries are visible to teachers and students only after publication.';
+COMMENT ON COLUMN exam_datesheet.section_id IS
+    'Course offering whose exam is scheduled. One midterm and one final per section.';

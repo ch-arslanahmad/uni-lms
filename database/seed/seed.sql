@@ -309,4 +309,139 @@ JOIN user_account t
 JOIN user_account a
     ON a.username = 'admin001';
 
+-- ---------------------------------------------------------------------------
+-- announcement (60): one per section, written by that section's teacher
+-- ---------------------------------------------------------------------------
+INSERT INTO announcement (section_id, title, body, posted_by, posted_at)
+SELECT
+    sec.section_id,
+    'Announcement ' || i || ' for ' || sec.section_code,
+    'Course update ' || i || ': review the material and check the event calendar.',
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-09-01 09:00:00+00' + (i || ' days')::interval
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- learning_material (60): one linked item per section
+-- ---------------------------------------------------------------------------
+INSERT INTO learning_material (
+    section_id, title, link_url, posted_by, posted_at
+)
+SELECT
+    sec.section_id,
+    'Reading material ' || i,
+    'https://resources.example.edu/' || sec.section_code || '/' || i,
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-09-02 10:00:00+00' + (i || ' days')::interval
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- calendar_event (60): makeup classes and review sessions, end after start
+-- ---------------------------------------------------------------------------
+INSERT INTO calendar_event (
+    section_id, title, starts_at, ends_at, room, created_by
+)
+SELECT
+    sec.section_id,
+    CASE WHEN i % 3 = 0 THEN 'Makeup class ' ELSE 'Review session ' END || i,
+    TIMESTAMPTZ '2025-10-01 09:00:00+00' + (i || ' days')::interval,
+    TIMESTAMPTZ '2025-10-01 09:00:00+00' + (i || ' days')::interval
+        + (((i % 3) + 1) || ' hours')::interval,
+    'Room ' || (100 + i),
+    ts.teacher_id
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- class_schedule (60): one recurring weekly slot per section
+-- ---------------------------------------------------------------------------
+INSERT INTO class_schedule (
+    section_id, teacher_id, day_of_week, start_time, end_time, room,
+    effective_from, effective_until, created_by
+)
+SELECT
+    sec.section_id,
+    ts.teacher_id,
+    (ARRAY[
+        'monday', 'tuesday', 'wednesday', 'thursday', 'friday'
+    ])[((i - 1) % 5) + 1],
+    (ARRAY[
+        '09:00', '10:30', '12:30', '14:00', '15:30'
+    ]::time[])[((i - 1) % 5) + 1],
+    (ARRAY[
+        '10:30', '12:00', '14:00', '15:30', '17:00'
+    ]::time[])[((i - 1) % 5) + 1],
+    'Room ' || (200 + i),
+    sem.start_date,
+    sem.end_date,
+    adm.user_id
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN semester sem ON sem.semester_id = sec.semester_id
+JOIN teacher_section ts ON ts.section_id = sec.section_id
+CROSS JOIN user_account adm
+WHERE adm.username = 'admin001';
+
+-- ---------------------------------------------------------------------------
+-- exam_datesheet (60): one midterm and one final for 30 sections.
+-- Rows for an active semester are published, so the public datesheet has data.
+-- ---------------------------------------------------------------------------
+INSERT INTO exam_datesheet (
+    section_id, exam_type, exam_date, start_time, end_time, room,
+    published_at, published_by
+)
+SELECT
+    sec.section_id,
+    'midterm',
+    sem.start_date + 45,
+    TIME '09:00',
+    TIME '11:00',
+    'Room ' || (300 + sec.section_id::int),
+    CASE WHEN sem.is_active THEN TIMESTAMPTZ '2025-11-01 09:00:00+00' END,
+    CASE WHEN sem.is_active THEN adm.user_id END
+FROM (
+    SELECT section_id, semester_id
+    FROM section
+    ORDER BY section_id
+    LIMIT 30
+) AS sec
+JOIN semester sem ON sem.semester_id = sec.semester_id
+CROSS JOIN (
+    SELECT user_id FROM user_account WHERE username = 'admin001'
+) AS adm
+
+UNION ALL
+
+SELECT
+    sec.section_id,
+    'final',
+    sem.start_date + 105,
+    TIME '14:00',
+    TIME '16:00',
+    'Room ' || (400 + sec.section_id::int),
+    CASE WHEN sem.is_active THEN TIMESTAMPTZ '2025-11-01 09:00:00+00' END,
+    CASE WHEN sem.is_active THEN adm.user_id END
+FROM (
+    SELECT section_id, semester_id
+    FROM section
+    ORDER BY section_id
+    LIMIT 30
+) AS sec
+JOIN semester sem ON sem.semester_id = sec.semester_id
+CROSS JOIN (
+    SELECT user_id FROM user_account WHERE username = 'admin001'
+) AS adm;
+
 COMMIT;

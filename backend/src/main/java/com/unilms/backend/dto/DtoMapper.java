@@ -1,16 +1,27 @@
 package com.unilms.backend.dto;
 
 import com.unilms.backend.model.Department;
+import com.unilms.backend.model.Announcement;
+import com.unilms.backend.model.CourseEvent;
+import com.unilms.backend.model.CourseMaterial;
 import com.unilms.backend.model.Enrollment;
+import com.unilms.backend.model.ExamDatesheet;
 import com.unilms.backend.model.Program;
 import com.unilms.backend.model.ProgramCurriculum;
 import com.unilms.backend.model.Section;
 import com.unilms.backend.model.Semester;
 import com.unilms.backend.model.Subject;
 import com.unilms.backend.model.TeacherSection;
+import com.unilms.backend.model.TimetableSlot;
 import com.unilms.backend.model.UserAccount;
 import com.unilms.backend.model.generated.DepartmentWrite;
+import com.unilms.backend.model.generated.AnnouncementWrite;
+import com.unilms.backend.model.generated.CourseEventWrite;
+import com.unilms.backend.model.generated.CourseMaterialWrite;
+import com.unilms.backend.model.generated.MaterialType;
 import com.unilms.backend.model.generated.EnrollmentWrite;
+import com.unilms.backend.model.generated.ExamDatesheetWrite;
+import com.unilms.backend.model.generated.ExamType;
 import com.unilms.backend.model.generated.ProgramCurriculumWrite;
 import com.unilms.backend.model.generated.ProgramWrite;
 import com.unilms.backend.model.generated.Role;
@@ -18,6 +29,8 @@ import com.unilms.backend.model.generated.SectionWrite;
 import com.unilms.backend.model.generated.SemesterWrite;
 import com.unilms.backend.model.generated.SubjectWrite;
 import com.unilms.backend.model.generated.TeacherSectionWrite;
+import com.unilms.backend.model.generated.TimetableDay;
+import com.unilms.backend.model.generated.TimetableSlotWrite;
 import com.unilms.backend.model.generated.UserAccountWrite;
 import org.springframework.stereotype.Component;
 
@@ -160,6 +173,7 @@ public class DtoMapper {
         d.setEndDate(m.getEndDate());
         d.setIsCurrent(m.getIsCurrent());
         d.setTermYear(m.getTermYear());
+        d.setDatesheetPublished(m.getDatesheetPublished());
         return d;
     }
 
@@ -214,6 +228,103 @@ public class DtoMapper {
         return d;
     }
 
+    public Announcement toModel(AnnouncementWrite w) {
+        var m = new Announcement();
+        m.setTitle(w.getTitle());
+        m.setBody(w.getBody());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Announcement toDto(
+        Announcement m
+    ) {
+        var d = new com.unilms.backend.model.generated.Announcement();
+        d.setAnnouncementId(m.getAnnouncementId());
+        d.setSectionId(m.getSectionId());
+        d.setTitle(m.getTitle());
+        d.setBody(m.getBody());
+        d.setCreatedBy(m.getCreatedBy());
+        d.setCreatedAt(m.getCreatedAt());
+        return d;
+    }
+
+    public CourseMaterial toModel(CourseMaterialWrite w) {
+        var m = new CourseMaterial();
+        m.setName(w.getName());
+        m.setMaterialType(w.getMaterialType().getValue());
+        m.setExternalUrl(w.getExternalUrl());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.CourseMaterial toDto(
+        CourseMaterial m
+    ) {
+        var d = new com.unilms.backend.model.generated.CourseMaterial();
+        d.setMaterialId(m.getMaterialId());
+        d.setSectionId(m.getSectionId());
+        d.setName(m.getName());
+        d.setMaterialType(MaterialType.fromValue(m.getMaterialType()));
+        d.setExternalUrl(m.getExternalUrl());
+        d.setFileId(m.getFileId() != null ? m.getFileId().longValue() : null);
+        d.setUploadedBy(m.getUploadedBy());
+        d.setCreatedAt(m.getCreatedAt());
+        return d;
+    }
+
+    public CourseEvent toModel(CourseEventWrite w) {
+        var m = new CourseEvent();
+        m.setTitle(w.getTitle());
+        m.setStartAt(w.getStartAt());
+        m.setEndAt(w.getEndAt());
+        m.setRoom(w.getRoom());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.CourseEvent toDto(
+        CourseEvent m
+    ) {
+        var d = new com.unilms.backend.model.generated.CourseEvent();
+        d.setEventId(m.getEventId());
+        d.setSectionId(m.getSectionId());
+        d.setTitle(m.getTitle());
+        d.setStartAt(m.getStartAt());
+        d.setEndAt(m.getEndAt());
+        d.setRoom(m.getRoom());
+        d.setCreatedBy(m.getCreatedBy());
+        return d;
+    }
+
+    public ExamDatesheet toModel(ExamDatesheetWrite w) {
+        var m = new ExamDatesheet();
+        m.setExamType(w.getExamType().getValue());
+        m.setExamDate(w.getExamDate());
+        m.setStartTime(java.time.LocalTime.parse(w.getStartTime()));
+        m.setEndTime(java.time.LocalTime.parse(w.getEndTime()));
+        m.setRoom(w.getRoom());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.ExamDatesheet toDto(
+        ExamDatesheet m
+    ) {
+        var d = new com.unilms.backend.model.generated.ExamDatesheet();
+        d.setExamDatesheetId(m.getExamDatesheetId());
+        d.setSemesterId(m.getSemesterId());
+        d.setSectionId(m.getSectionId());
+        d.setExamType(ExamType.fromValue(m.getExamType()));
+        d.setExamDate(m.getExamDate());
+        d.setStartTime(m.getStartTime().toString());
+        d.setEndTime(m.getEndTime().toString());
+        d.setRoom(m.getRoom());
+        d.setPublishedAt(m.getPublishedAt());
+        d.setPublishedBy(m.getPublishedBy());
+        d.setClassCode(m.getClassCode());
+        d.setDayOfWeek(m.getDayOfWeek());
+        d.setSubjectCode(m.getSubjectCode());
+        d.setSubjectTitle(m.getSubjectTitle());
+        return d;
+    }
+
     public Enrollment toModel(EnrollmentWrite w) {
         var m = new Enrollment();
         m.setSectionId(w.getSectionId());
@@ -239,6 +350,34 @@ public class DtoMapper {
         d.setSubjectTitle(m.getSubjectTitle());
         d.setCreditHours(m.getCreditHours());
         d.setSemesterNo(m.getSemesterNo());
+        return d;
+    }
+
+    public TimetableSlot toModel(TimetableSlotWrite w) {
+        var m = new TimetableSlot();
+        m.setSectionId(w.getSectionId());
+        m.setTeacherId(w.getTeacherId());
+        m.setDayOfWeek(w.getDayOfWeek().getValue());
+        m.setStartTime(java.time.LocalTime.parse(w.getStartTime()));
+        m.setEndTime(java.time.LocalTime.parse(w.getEndTime()));
+        m.setRoom(w.getRoom());
+        m.setEffectiveFrom(w.getEffectiveFrom());
+        m.setEffectiveUntil(w.getEffectiveUntil());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.TimetableSlot toDto(TimetableSlot m) {
+        var d = new com.unilms.backend.model.generated.TimetableSlot();
+        d.setSlotId(m.getSlotId());
+        d.setSectionId(m.getSectionId());
+        d.setTeacherId(m.getTeacherId());
+        d.setDayOfWeek(TimetableDay.fromValue(m.getDayOfWeek()));
+        d.setStartTime(m.getStartTime().toString());
+        d.setEndTime(m.getEndTime().toString());
+        d.setRoom(m.getRoom());
+        d.setEffectiveFrom(m.getEffectiveFrom());
+        d.setEffectiveUntil(m.getEffectiveUntil());
+        d.setCreatedBy(m.getCreatedBy());
         return d;
     }
 }

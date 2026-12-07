@@ -1,6 +1,9 @@
 package com.unilms.backend.config.security;
 
 import com.unilms.backend.model.Section;
+import com.unilms.backend.service.AnnouncementService;
+import com.unilms.backend.service.CourseEventService;
+import com.unilms.backend.service.CourseMaterialService;
 import com.unilms.backend.service.EnrollmentService;
 import com.unilms.backend.service.SectionService;
 import com.unilms.backend.service.TeacherSectionService;
@@ -18,6 +21,9 @@ public class SectionAccessService {
     private final SectionService sectionService;
     private final EnrollmentService enrollmentService;
     private final TeacherSectionService teacherSectionService;
+    private final AnnouncementService announcementService;
+    private final CourseMaterialService courseMaterialService;
+    private final CourseEventService courseEventService;
 
     public Long userId() {
         var authentication =
@@ -136,6 +142,34 @@ public class SectionAccessService {
         // Load first: a section that never existed is a 404, not a 403.
         sectionService.getById(sectionId);
         return isTeacherOf(sectionId) || isEnrolled(sectionId);
+    }
+
+    /**
+     * Nested writes authorize through the owning section. The announcement is
+     * loaded first so a missing id is a 404 and a non-teacher is a 403.
+     */
+    public boolean canManageAnnouncement(Long announcementId) {
+        if (announcementId == null) {
+            return false;
+        }
+        var announcement = announcementService.getById(announcementId);
+        return isTeacherOf(announcement.getSectionId());
+    }
+
+    public boolean canManageMaterial(Long materialId) {
+        if (materialId == null) {
+            return false;
+        }
+        var material = courseMaterialService.getById(materialId);
+        return isTeacherOf(material.getSectionId());
+    }
+
+    public boolean canManageEvent(Long eventId) {
+        if (eventId == null) {
+            return false;
+        }
+        var event = courseEventService.getById(eventId);
+        return isTeacherOf(event.getSectionId());
     }
 
     public boolean canReadEnrollment(Long enrollmentId) {

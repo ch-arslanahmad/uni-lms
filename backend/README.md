@@ -10,11 +10,11 @@ Spring Boot API between the React app and PostgreSQL.
 
 ## Current state
 
-- Spring Boot scaffold, nine academic models, nine MyBatis mappers and the `Role` type handler are present.
-- 20 paths serve the API: CRUD for the nine academic tables, plus login and profile.
+- Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
+- 66 OpenAPI operations are defined: 44 core/auth operations and 22 for course content, class schedule and the exam datesheet.
 - Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 31 per-method role and ownership checks across the nine resource delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
-- Next step: course content, timetable and the datesheet flag.
+- The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
 
 ## Rules
 
@@ -24,7 +24,7 @@ Spring Boot API between the React app and PostgreSQL.
 
 ## Authentication
 
-- `POST /api/auth/login` is the only public endpoint. It accepts a username **or** an email plus a password.
+- `POST /api/auth/login` and `GET /api/datesheet` are public. Login accepts a username **or** an email plus a password; the datesheet returns only entries whose publication metadata is set.
 - Login returns a HS256 JWT: `sub` = user id, `username`, `role`, `exp` = 2 hours. The server sets it as the httpOnly `jwt_token` cookie and returns the same token in the body; the cookie is what `CookieBearerTokenResolver` reads on later requests.
 - The API is stateless. No session is created and nothing is stored server-side to revoke: the token lives at most 2 hours, and the client logs out by discarding it or clearing the cookie.
 - An unknown login, a wrong password, and a disabled account all return the **same** 401 body. A different response per case is an account-enumeration oracle.
@@ -38,16 +38,16 @@ Implementation follows dependency order. A module begins only after its prerequi
 | ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------- |
 | 0 Core sync                                             | Baseline schema and API alignment                                           | None          |
 | 1 Authentication and role-based access control          | Login, profile, and per-method authorization                                | 0             |
-| 2 Course content, timetable, and datesheet flag         | Announcements, materials, events, timetable, and datesheet publication      | 1             |
-| 3 Assessments, submissions, grading, and datesheet view | Grade categories, assessments, submissions, grading, and result publication | 1, 2          |
+| 2 Course content, timetable, and exam datesheet          | Proposal-aligned course content, recurring schedules, and admin-owned mid/final datesheet | 1 |
+| 3 Assessments, submissions, grading, and results          | Proposal-aligned assignments, assessments, submissions, grading, and result publication | 1, 2 |
 | 4 File storage                                          | MinIO object storage and file attachments                                   | 2, 3          |
 | 5 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
 | 6 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
 | 7 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |
 
-Modules 2 and 3 share a session because the dependency is direct: Module 3 needs `semester.datesheet_published`, so it starts only after Module 2 is verified.
+Module 3 follows Module 2 because its paper midterm/final assessments and course workflows depend on the proposal-aligned academic schedule. The datesheet is not generated from assessments: a paper exam needs no submission record, so assessments cannot be its source. There is no persisted semester publication flag; the centrally administered `exam_datesheet` table is the datesheet source of truth.
 
-Module 3 shares a session with Module 2 only, for the reason above. Modules 4 and 7 are never paired with other work. Module 4 adds an external service and alters tables created by Modules 2 and 3. Module 7 verifies the figures Module 3 produced, so pairing it would hide which layer is wrong.
+Modules 4 and 7 are never paired with other work. Module 4 adds an external service and builds on the proposal's `attachment` model. Module 7 verifies the figures Module 3 produced, so pairing it would hide which layer is wrong.
 
 ## Status codes
 
@@ -86,6 +86,9 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 | sections | admin: every section; teacher: the sections assigned to them; student: the sections they are enrolled in | admin only |
 | teacher_sections                                              | admin, and the teacher named in the row                                                                    | admin only                  |
 | enrollments                                                   | admin, the student named in the row, or a teacher of its section                                           | admin only                  |
+| announcements, learning materials, calendar events             | admin, assigned teacher, or enrolled student                                                               | assigned teacher for its section |
+| class schedules                                                | admin, assigned teacher, or enrolled student                                                               | admin only                  |
+| exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 
