@@ -24,6 +24,11 @@ REFS_SEEN=0
 while read -r local_ref local_sha remote_ref remote_sha; do
   REFS_SEEN=1
 
+  # Up-to-date ref: nothing new to build.
+  if [ "$local_sha" = "$remote_sha" ]; then
+    continue
+  fi
+
   # Local SHA is zero for a branch deletion — nothing to build.
   if is_zero_sha "$local_sha"; then
     continue
@@ -52,11 +57,13 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   fi
 done
 
-# Manual invocation with no ref input: we can't tell what would be pushed, so
-# check everything.
+# Git invokes the hook with no ref lines when there is nothing to push, so
+# there is nothing to build. A manual check can still pass a ref line on stdin
+# to exercise the diff logic.
 if [ "$REFS_SEEN" -eq 0 ]; then
-  FRONTEND_CHANGED=1
-  BACKEND_CHANGED=1
+  echo "  > nothing to push, skipping builds"
+  echo "  pre-push passed"
+  exit 0
 fi
 
 if [ "$BACKEND_CHANGED" -eq 1 ]; then
