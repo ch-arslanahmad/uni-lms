@@ -444,4 +444,292 @@ CROSS JOIN (
     SELECT user_id FROM user_account WHERE username = 'admin001'
 ) AS adm;
 
+-- ---------------------------------------------------------------------------
+-- weight_category (6): the grading vocabulary, stored as rows so a category is
+-- a value in grading_weight, not a column name. Lowercase like every value list.
+-- ---------------------------------------------------------------------------
+INSERT INTO weight_category (category_name)
+VALUES ('assignments'), ('lab'), ('quiz'), ('project'), ('midterm'), ('final');
+
+-- ---------------------------------------------------------------------------
+-- grading_weight (360): six rows per section, total 100. This weights all
+-- graded work; assignments and labs use it as well as assessments.
+-- The sum is cross-row, so GradingWeightService validates it on replace.
+-- ---------------------------------------------------------------------------
+INSERT INTO grading_weight (section_id, category_name, weight_percent)
+SELECT sec.section_id, w.category_name, w.weight_percent
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+CROSS JOIN (VALUES
+    ('assignments', 30::numeric),
+    ('lab', 10::numeric),
+    ('quiz', 10::numeric),
+    ('project', 10::numeric),
+    ('midterm', 20::numeric),
+    ('final', 20::numeric)
+) AS w(category_name, weight_percent);
+
+-- ---------------------------------------------------------------------------
+-- assignment (120): two per section, one under assignments and one under lab.
+-- ---------------------------------------------------------------------------
+INSERT INTO assignment (
+    section_id, grading_weight_id, title, instructions, max_marks,
+    opens_at, deadline, published_at, created_by
+)
+SELECT
+    sec.section_id,
+    aw.grading_weight_id,
+    w.kind || ' ' || i::text || ' for ' || sec.section_code,
+    'Instructions for task ' || i,
+    100.00::numeric,
+    TIMESTAMPTZ '2025-09-01 00:00:00+00' + ((i * 2) || ' days')::interval,
+    TIMESTAMPTZ '2025-09-20 00:00:00+00' + ((i * 2) || ' days')::interval,
+    CASE WHEN i % 5 = 0 THEN TIMESTAMPTZ '2025-10-01 00:00:00+00' END,
+    ts.teacher_id
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id
+CROSS JOIN (VALUES ('Assignment'), ('Lab report')) AS w(kind)
+JOIN grading_weight aw
+    ON aw.section_id = sec.section_id
+   AND aw.category_name = CASE w.kind WHEN 'Assignment' THEN 'assignments' ELSE 'lab' END;
+
+-- ---------------------------------------------------------------------------
+-- requirement (240): one written and one attachment demand per assignment.
+-- ---------------------------------------------------------------------------
+INSERT INTO requirement (assignment_id, requirement_type, is_required)
+SELECT a.assignment_id, r.requirement_type, r.is_required
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+CROSS JOIN (VALUES ('Assignment'), ('Lab report')) AS w(kind)
+JOIN assignment a
+    ON a.title = w.kind || ' ' || i::text || ' for ' || sec.section_code
+CROSS JOIN (VALUES ('written', true), ('attachment', false))
+    AS r(requirement_type, is_required);
+
+-- ---------------------------------------------------------------------------
+-- deadline_extension (60): one approved override on the first assignment of
+-- each section. extended_until is after the assignment deadline.
+-- ---------------------------------------------------------------------------
+INSERT INTO deadline_extension (
+    assignment_id, student_id, extended_until, approved_by, approved_at, reason
+)
+SELECT
+    a.assignment_id,
+    e.student_id,
+    a.deadline + INTERVAL '7 days',
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-09-15 00:00:00+00',
+    'Approved extension for ' || sec.section_code
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN assignment a
+    ON a.title = 'Assignment ' || i::text || ' for ' || sec.section_code
+JOIN enrollment e
+    ON e.section_id = sec.section_id
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- assignment_submission (120): one per assignment by that section's student.
+-- first_submitted_at is before submitted_at. Modes alternate by section.
+-- ---------------------------------------------------------------------------
+INSERT INTO assignment_submission (
+    assignment_id, student_id, submission_mode, first_submitted_at, submitted_at, is_locked
+)
+SELECT
+    a.assignment_id,
+    e.student_id,
+    CASE
+        WHEN (i + CASE WHEN w.kind = 'Lab report' THEN 1 ELSE 0 END) % 2 = 0
+        THEN 'upload' ELSE 'physical'
+    END,
+    TIMESTAMPTZ '2025-09-25 00:00:00+00' + ((i * 2) || ' days')::interval,
+    TIMESTAMPTZ '2025-09-25 02:00:00+00' + ((i * 2) || ' days')::interval,
+    false
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+CROSS JOIN (VALUES ('Assignment'), ('Lab report')) AS w(kind)
+JOIN assignment a
+    ON a.title = w.kind || ' ' || i::text || ' for ' || sec.section_code
+JOIN enrollment e
+    ON e.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- file_record (60): one metadata row per upload submission; bytes live in
+-- object storage, so stored_location stays NULL until file storage is wired.
+-- ---------------------------------------------------------------------------
+INSERT INTO file_record (
+    submission_id, original_name, stored_location, mime_type, byte_size, sha256, uploaded_at
+)
+SELECT
+    s.submission_id,
+    'submission-' || s.submission_id || '.pdf',
+    NULL,
+    'application/pdf',
+    1024 + s.submission_id,
+    lpad(s.submission_id::text, 64, '0'),
+    s.submitted_at
+FROM assignment_submission s
+WHERE s.submission_mode = 'upload';
+
+-- ---------------------------------------------------------------------------
+-- grade (120): one per submission, marks within the 100-mark maximum. Only
+-- upload submissions are published; physical ones need a viva first.
+-- ---------------------------------------------------------------------------
+INSERT INTO grade (
+    submission_id, graded_by, marks_awarded, feedback, graded_at,
+    published_at, updated_by, updated_at
+)
+SELECT
+    s.submission_id,
+    ts.teacher_id,
+    (50 + (s.submission_id % 40))::numeric,
+    'Feedback for submission ' || s.submission_id,
+    TIMESTAMPTZ '2025-10-05 00:00:00+00' + ((s.submission_id % 30) || ' days')::interval,
+    CASE
+        WHEN s.submission_mode = 'upload' AND s.submission_id % 2 = 0
+        THEN TIMESTAMPTZ '2025-10-15 00:00:00+00'
+    END,
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-10-05 00:00:00+00' + ((s.submission_id % 30) || ' days')::interval
+FROM assignment_submission s
+JOIN assignment a
+    ON a.assignment_id = s.assignment_id
+JOIN section sec
+    ON sec.section_id = a.section_id
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- assessment (240): four kinds per section, one category weight each.
+-- Midterm and final are paper mode with a room; quiz is mcq, project is upload.
+-- ---------------------------------------------------------------------------
+INSERT INTO assessment (
+    section_id, grading_weight_id, title, instructions, kind, mode,
+    physical_room, max_marks, opens_at, deadline, created_by
+)
+SELECT
+    sec.section_id,
+    gw.grading_weight_id,
+    k.kind || ' for ' || sec.section_code,
+    'Instructions for ' || k.kind || ' ' || sec.section_code,
+    k.kind,
+    k.mode,
+    CASE WHEN k.mode = 'paper' THEN 'Room ' || lpad(i::text, 3, '0') END,
+    100.00::numeric,
+    TIMESTAMPTZ '2025-10-01 00:00:00+00',
+    TIMESTAMPTZ '2025-11-01 00:00:00+00',
+    ts.teacher_id
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id
+CROSS JOIN (VALUES
+    ('quiz', 'quiz', 'mcq'),
+    ('project', 'project', 'upload'),
+    ('midterm', 'midterm', 'paper'),
+    ('final', 'final', 'paper')
+) AS k(kind, category, mode)
+JOIN grading_weight gw
+    ON gw.section_id = sec.section_id AND gw.category_name = k.category;
+
+-- ---------------------------------------------------------------------------
+-- assessment_question (480): two per assessment, 50 marks each.
+-- ---------------------------------------------------------------------------
+INSERT INTO assessment_question (assessment_id, question_type, prompt, marks, created_at)
+SELECT
+    a.assessment_id,
+    CASE WHEN a.mode = 'mcq' THEN 'mcq' ELSE 'written' END,
+    'Question ' || q.n || ' for ' || a.assessment_id,
+    50.00::numeric,
+    TIMESTAMPTZ '2025-10-01 00:00:00+00'
+FROM assessment a
+CROSS JOIN (VALUES (1), (2)) AS q(n);
+
+-- ---------------------------------------------------------------------------
+-- assessment_option (480): four choices per mcq question, first one correct.
+-- ---------------------------------------------------------------------------
+INSERT INTO assessment_option (assessment_question_id, label, is_correct)
+SELECT
+    q.assessment_question_id,
+    'Option ' || o.n,
+    o.n = 1
+FROM assessment_question q
+JOIN assessment a
+    ON a.assessment_id = q.assessment_id
+CROSS JOIN (VALUES (1), (2), (3), (4)) AS o(n)
+WHERE a.mode = 'mcq';
+
+-- ---------------------------------------------------------------------------
+-- assessment_attempt (240): one per assessment, using that section's student.
+-- ---------------------------------------------------------------------------
+INSERT INTO assessment_attempt (assessment_id, student_id, submitted_at)
+SELECT
+    a.assessment_id,
+    e.student_id,
+    CASE WHEN a.assessment_id % 2 = 0 THEN TIMESTAMPTZ '2025-10-20 00:00:00+00' END
+FROM assessment a
+JOIN enrollment e
+    ON e.section_id = a.section_id;
+
+-- ---------------------------------------------------------------------------
+-- assessment_answer (480): one per question per attempt, with the payload
+-- matching the question type and marks within the question's 50.
+-- ---------------------------------------------------------------------------
+INSERT INTO assessment_answer (
+    assessment_attempt_id, assessment_question_id, assessment_option_id,
+    text_answer, marks_awarded, comment
+)
+SELECT
+    att.assessment_attempt_id,
+    q.assessment_question_id,
+    CASE WHEN q.question_type = 'mcq' THEN (
+        SELECT opt.assessment_option_id
+        FROM assessment_option opt
+        WHERE opt.assessment_question_id = q.assessment_question_id
+        ORDER BY opt.assessment_option_id
+        LIMIT 1
+    ) END,
+    CASE WHEN q.question_type = 'written'
+        THEN 'Answer for question ' || q.assessment_question_id END,
+    CASE WHEN q.question_type = 'mcq' THEN 50.00::numeric ELSE 25.00::numeric END,
+    'Seeded answer'
+FROM assessment_attempt att
+JOIN assessment_question q
+    ON q.assessment_id = att.assessment_id;
+
+-- ---------------------------------------------------------------------------
+-- viva_record (60): one per project attempt, including absent cases at 0 marks.
+-- ---------------------------------------------------------------------------
+INSERT INTO viva_record (
+    assessment_attempt_id, teacher_id, status, conducted_at,
+    marks_awarded, room, comment
+)
+SELECT
+    att.assessment_attempt_id,
+    ts.teacher_id,
+    CASE WHEN att.assessment_attempt_id % 5 = 0 THEN 'absent' ELSE 'conducted' END,
+    CASE WHEN att.assessment_attempt_id % 5 = 0
+        THEN NULL ELSE TIMESTAMPTZ '2025-10-25 00:00:00+00' END,
+    CASE WHEN att.assessment_attempt_id % 5 = 0
+        THEN 0::numeric ELSE 10.00::numeric END,
+    CASE WHEN att.assessment_attempt_id % 5 = 0 THEN NULL ELSE 'Room 1' END,
+    'Seeded viva'
+FROM assessment_attempt att
+JOIN assessment a
+    ON a.assessment_id = att.assessment_id
+JOIN section sec
+    ON sec.section_id = a.section_id
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id
+WHERE a.kind = 'project';
+
 COMMIT;

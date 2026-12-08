@@ -92,7 +92,7 @@ CREATE TABLE IF NOT EXISTS section (
 -- we can create a view to get BSIET-1K, {Program, SemesterNo, SectionCode}.
 
 -- a section row is one course offered to one class group in one term.
--- The class group (for example BSIET-1K-J) is identified by (program_id, semester_id, section_code) and is not stored as a row of its own, which is why the same section_code repeats once per subject.
+-- A class group is (program_id, semester_id, section_code), not a stored row; section_code repeats per subject.
 COMMENT ON TABLE section IS
     'One course offered to one class group in one term. A class group is identified by (program_id, semester_id, section_code) and has no row of its own.';
 COMMENT ON COLUMN section.section_code IS
@@ -213,12 +213,12 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 AS $$
 BEGIN
-    -- Concurrent writes for the same section wait here, so the second check sees the first transaction's committed slot.
+    -- Lock the section so the second writer sees the first committed slot.
     PERFORM 1
     FROM section
     WHERE section_id = NEW.section_id
     FOR UPDATE;
-    -- we use PERFORM because we don't need the result, just the lock this provides (in MYSQL we would use SELECT ... FOR UPDATE)
+    -- PERFORM takes the lock without a result set.
 
     IF EXISTS (
         SELECT 1
@@ -250,9 +250,8 @@ ON class_schedule
 FOR EACH ROW
 EXECUTE FUNCTION reject_overlapping_class_schedule();
 
--- Exam datesheet: the mid/final schedule the admin defines and publishes.
--- The semester, class code (<subject_code>-<section_code>) and weekday are
--- derived from the section and exam_date, so none are stored.
+-- Exam datesheet: mid/final schedule the admin defines and publishes. Semester,
+-- class code and weekday are derived, not stored.
 CREATE TABLE IF NOT EXISTS exam_datesheet (
     exam_datesheet_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL,
@@ -283,24 +282,37 @@ COMMENT ON COLUMN exam_datesheet.section_id IS
 
 -- Assignments and submissions
 
--- Per-section grading scheme: which categories exist for a class section and what percent each is worth.
--- (set by teacher)
-CREATE TABLE IF NOT EXISTS assessment_weight (
-    assessment_weight_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+-- Grading category vocabulary. Kept as rows, not column names,
+-- a category is a value in grading_weight rather than a repeating group of columns.
+CREATE TABLE IF NOT EXISTS weight_category (
+    category_name TEXT PRIMARY KEY
+        CHECK (category_name IN ('assignments', 'lab', 'quiz', 'project', 'midterm', 'final'))
+);
+
+COMMENT ON TABLE weight_category IS
+    'Allowed grading categories: assignments, lab, quiz, project, midterm, final. Stored as rows so grading_weight stays normalized; presentation order belongs to the view.';
+
+-- Six category rows per section total 100; the cross-row sum is checked in GradingWeightService.
+-- Covers all graded work, not only assessment rows.
+CREATE TABLE IF NOT EXISTS grading_weight (
+    grading_weight_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
-    category_name TEXT NOT NULL CHECK (category_name IN ('assignments', 'lab', 'quiz', 'project', 'midterm', 'final')),
+    category_name TEXT NOT NULL REFERENCES weight_category (category_name),
     weight_percent NUMERIC(5, 2) NOT NULL CHECK (weight_percent >= 1 AND weight_percent <= 100),
     UNIQUE (section_id, category_name)
 );
 
-COMMENT ON TABLE assessment_weight IS
-    'Per-section weight category. A section''s rows must total 100 percent; the sum is checked in the service, not here. Display order is the vocabulary order in the CHECK above; the view owns presentation.';
+COMMENT ON TABLE grading_weight IS
+    'Per-section weight for one grading category. Six rows per section must total 100 percent; the sum is cross-row and checked in GradingWeightService, not by a CHECK.';
+
+-- TODO: add a statement-level trigger rejecting partial six-row writes and checking total 100.
+-- Deferred: the API replaces all six at once; UNIQUE and the FK already block partial rows.
 
 -- General assignments and labs: a deliverable students hand in as a file or physically, with its opens time and due date.
 CREATE TABLE IF NOT EXISTS assignment (
     assignment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
-    assessment_weight_id INTEGER NOT NULL REFERENCES assessment_weight (assessment_weight_id),
+    grading_weight_id INTEGER NOT NULL REFERENCES grading_weight (grading_weight_id),
     title TEXT NOT NULL CHECK (title ~ '\S'),
     instructions TEXT,
     max_marks NUMERIC(5, 2) NOT NULL CHECK (max_marks > 0),
@@ -318,7 +330,7 @@ CREATE TABLE IF NOT EXISTS assignment (
 CREATE TABLE IF NOT EXISTS assessment (
     assessment_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     section_id INTEGER NOT NULL REFERENCES section (section_id),
-    assessment_weight_id INTEGER NOT NULL REFERENCES assessment_weight (assessment_weight_id),
+    grading_weight_id INTEGER NOT NULL REFERENCES grading_weight (grading_weight_id),
     title TEXT NOT NULL,
     instructions TEXT,
     kind TEXT NOT NULL CHECK (kind IN ('quiz', 'midterm', 'final', 'project')),
@@ -338,11 +350,8 @@ CREATE TABLE IF NOT EXISTS assessment (
     )
 );
 
--- One question of an assessment: its type, prompt and marks. Not MCQ-only: an
--- mcq question has rows in assessment_option and is answered through
--- assessment_option_id, a written question is answered through text_answer,
--- and an attachment question is answered with files through assessment_answer_id.
--- Midterm and final papers are constrained to mode 'paper' on the assessment row.
+-- One assessment question; MCQ uses assessment_option, written uses text_answer,
+-- attachment uses files via assessment_answer_id. Midterm/final are paper mode.
 CREATE TABLE IF NOT EXISTS assessment_question (
     assessment_question_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     assessment_id INTEGER NOT NULL REFERENCES assessment (assessment_id),
@@ -372,10 +381,8 @@ CREATE TABLE IF NOT EXISTS assessment_attempt (
     UNIQUE (assessment_id, student_id) -- one attempt per student per assessment
 );
 
--- One answer to one question in one attempt: an mcq answer sets
--- assessment_option_id, a written answer sets text_answer, an attachment answer
--- leaves both unset and attaches files through assessment_answer_id. Also carries
--- marks_awarded and the teacher's comment.
+-- One answer per question per attempt; MCQ sets assessment_option_id, written sets
+-- text_answer, attachment uses files. Carries marks_awarded and teacher comment.
 CREATE TABLE IF NOT EXISTS assessment_answer (
     assessment_answer_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     assessment_attempt_id INTEGER NOT NULL REFERENCES assessment_attempt (assessment_attempt_id),
@@ -390,9 +397,8 @@ CREATE TABLE IF NOT EXISTS assessment_answer (
     UNIQUE (assessment_attempt_id, assessment_question_id)
 );
 
--- What an assignment or assessment demands of the student, one row per demand:
--- written and attachment are separate rows, so one item can require both.
--- Exactly one parent (assignment or assessment) is enforced here.
+-- One row per demand of an assignment or assessment, which can require both types.
+-- Exactly one parent is enforced here.
 CREATE TABLE IF NOT EXISTS requirement (
     requirement_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     assignment_id INTEGER REFERENCES assignment (assignment_id),
@@ -404,11 +410,7 @@ CREATE TABLE IF NOT EXISTS requirement (
         OR
         (assignment_id IS NULL AND assessment_id IS NOT NULL)
 
-        -- PostgreSQL specfic syntax
-        -- returns the number of non-null values isn the list of columns,
-        -- 1 means only 1 non-null value needed.
-        -- same as the above constraint
-        -- num_nonnulls(assignment_id, assessment_id) = 1
+        -- PostgreSQL num_nonnulls: exactly one parent column must be non-null.
     ),
     -----
 
@@ -461,11 +463,8 @@ CREATE TABLE IF NOT EXISTS grade (
 
 );
 
--- The oral defense, part of the parent grading which are physical submission (assignment, lab, project, assessment).
--- A physical assignment viva points at the assignment_submission, a project viva at the assessment_attempt.
--- Exactly one parent and at most one viva per parent are enforced here.
--- Required before publication for physical assignments and projects: a row must
--- exist. status 'absent' records a missed viva and contributes 0 marks.
+-- Viva for physical work: assignment submission or project attempt, one row per parent.
+-- Required before publication; status 'absent' records a missed viva worth 0 marks.
 CREATE TABLE IF NOT EXISTS viva_record (
     viva_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     submission_id INTEGER REFERENCES assignment_submission (submission_id), -- physical assignment viva
@@ -486,16 +485,16 @@ CREATE TABLE IF NOT EXISTS viva_record (
     UNIQUE (assessment_attempt_id) -- so that one viva per assessment/assignment
 );
 
--- File metadata; exactly one parent is enforced here:
--- assignment_submission or assessment_answer for students, assessment
--- (a teacher-posted file) or learning_material (course material) for teachers;
--- the bytes live in object storage, never in this database.
+-- File metadata with exactly one parent (submission, answer, assessment, material or
+-- saved report); bytes live in object storage, never in this database.
 CREATE TABLE IF NOT EXISTS file_record (
     file_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     submission_id INTEGER REFERENCES assignment_submission (submission_id) ,
     assessment_answer_id INTEGER REFERENCES assessment_answer (assessment_answer_id),
     assessment_id INTEGER REFERENCES assessment (assessment_id),
     learning_material_id INTEGER REFERENCES learning_material (learning_material_id),
+    saved_report_key TEXT,
+    saved_by INTEGER REFERENCES user_account (user_id),
     original_name TEXT NOT NULL,
     stored_location TEXT,
     mime_type TEXT NOT NULL,
@@ -506,9 +505,10 @@ CREATE TABLE IF NOT EXISTS file_record (
     CONSTRAINT file_record_mime_type_not_blank CHECK (mime_type ~ '\S'),
     CONSTRAINT file_record_sha256_not_blank CHECK (sha256 ~ '\S'),
     CONSTRAINT file_record_exactly_one_parent CHECK (
-        num_nonnulls(submission_id, assessment_answer_id, assessment_id, learning_material_id) = 1
+        num_nonnulls(submission_id, assessment_answer_id, assessment_id, learning_material_id, saved_report_key) = 1
     ),
-    -- seperately added for readability
+    UNIQUE (saved_by, saved_report_key),
+    -- separately added for readability
     UNIQUE (submission_id),
     UNIQUE (assessment_answer_id)
 );
