@@ -1,11 +1,13 @@
 package com.unilms.backend.service;
 
 import com.unilms.backend.model.Section;
+import com.unilms.backend.repository.GradingWeightMapper;
 import com.unilms.backend.repository.SectionMapper;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -13,6 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 public class SectionService {
 
     private final SectionMapper sectionMapper;
+
+    private final GradingWeightMapper gradingWeightMapper;
 
     public List<Section> find(
         Long sectionId,
@@ -38,9 +42,11 @@ public class SectionService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Section not found"));
     }
 
-    public Section create(Section section) {
+    @Transactional
+    public Long create(Section section) {
         sectionMapper.insert(section);
-        return getById(section.getSectionId());
+        gradingWeightMapper.insertDefaults(section.getSectionId());
+        return section.getSectionId();
     }
 
     public Section update(Long sectionId, Section section) {

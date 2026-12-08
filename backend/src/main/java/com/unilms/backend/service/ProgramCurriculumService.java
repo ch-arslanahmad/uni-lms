@@ -29,9 +29,9 @@ public class ProgramCurriculumService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Program curriculum not found"));
     }
 
-    public ProgramCurriculum create(ProgramCurriculum entry) {
+    public Long create(ProgramCurriculum entry) {
         programCurriculumMapper.insert(entry);
-        return getById(entry.getProgramCurriculumId());
+        return entry.getProgramCurriculumId();
     }
 
     public void delete(Long programCurriculumId) {

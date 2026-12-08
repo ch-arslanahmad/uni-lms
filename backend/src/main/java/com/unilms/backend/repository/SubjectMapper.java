@@ -48,7 +48,12 @@ public interface SubjectMapper {
         keyProperty = "subjectId",
         keyColumn = "subject_id"
     )
-    int insert(Subject subject);
+    int insertRow(Subject subject);
+
+    default Long insert(Subject subject) {
+        insertRow(subject);
+        return subject.getSubjectId();
+    }
 
     @Update(
         """

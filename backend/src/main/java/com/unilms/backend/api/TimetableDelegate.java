@@ -44,8 +44,8 @@ public class TimetableDelegate implements TimetableApiDelegate {
     ) {
         var model = dtoMapper.toModel(timetableSlotWrite);
         model.setCreatedBy(sectionAccessService.userId());
-        var created = timetableSlotService.create(model);
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = timetableSlotService.create(model);
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(timetableSlotService.getById(createdId)));
     }
 
     @Override

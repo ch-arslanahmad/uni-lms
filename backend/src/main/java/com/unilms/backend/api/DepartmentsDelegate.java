@@ -42,9 +42,9 @@ public class DepartmentsDelegate implements DepartmentsApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Department> createDepartment(DepartmentWrite body) {
-        var created = departmentService.create(dtoMapper.toModel(body));
+        Long createdId = departmentService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(departmentService.getById(createdId))
         );
     }
 

@@ -51,7 +51,12 @@ public interface SemesterMapper {
         keyProperty = "semesterId",
         keyColumn = "semester_id"
     )
-    int insert(Semester semester);
+    int insertRow(Semester semester);
+
+    default Long insert(Semester semester) {
+        insertRow(semester);
+        return semester.getSemesterId();
+    }
 
     @Update(
         """

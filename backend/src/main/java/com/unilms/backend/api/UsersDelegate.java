@@ -43,8 +43,8 @@ public class UsersDelegate implements UsersApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UserAccount> createUser(UserAccountWrite body) {
-        var created = userAccountService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = userAccountService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(userAccountService.getById(createdId)));
     }
 
     @Override

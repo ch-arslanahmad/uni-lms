@@ -46,7 +46,12 @@ public interface AnnouncementMapper {
         keyProperty = "announcementId",
         keyColumn = "announcement_id"
     )
-    int insert(Announcement announcement);
+    int insertRow(Announcement announcement);
+
+    default Long insert(Announcement announcement) {
+        insertRow(announcement);
+        return announcement.getAnnouncementId();
+    }
 
     @Update(
         """

@@ -44,8 +44,8 @@ public class SectionsDelegate implements SectionsApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Section> createSection(SectionWrite body) {
-        var created = sectionService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = sectionService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(sectionService.getById(createdId)));
     }
 
     @Override

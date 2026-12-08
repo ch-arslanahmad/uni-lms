@@ -61,9 +61,9 @@ public class UserAccountService {
         return user;
     }
 
-    public UserAccount create(UserAccount userAccount) {
+    public Long create(UserAccount userAccount) {
         userAccountMapper.insert(userAccount);
-        return getById(userAccount.getUserId());
+        return userAccount.getUserId();
     }
 
     public UserAccount update(Long userId, UserAccount userAccount) {

@@ -46,12 +46,12 @@ public class ExamDatesheetService {
         );
     }
 
-    public ExamDatesheet create(Long sectionId, ExamDatesheet examDatesheet) {
+    public Long create(Long sectionId, ExamDatesheet examDatesheet) {
         sectionService.getById(sectionId);
         validateRange(examDatesheet);
         examDatesheet.setSectionId(sectionId);
         examDatesheetMapper.insert(examDatesheet);
-        return getById(examDatesheet.getExamDatesheetId());
+        return examDatesheet.getExamDatesheetId();
     }
 
     public ExamDatesheet update(Long examDatesheetId, ExamDatesheet examDatesheet) {

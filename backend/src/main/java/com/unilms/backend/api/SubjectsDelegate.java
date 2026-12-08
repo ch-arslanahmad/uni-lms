@@ -33,8 +33,8 @@ public class SubjectsDelegate implements SubjectsApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Subject> createSubject(SubjectWrite body) {
-        var created = subjectService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = subjectService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(subjectService.getById(createdId)));
     }
 
     @Override

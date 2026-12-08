@@ -24,9 +24,9 @@ public class SemesterService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Semester not found"));
     }
 
-    public Semester create(Semester semester) {
+    public Long create(Semester semester) {
         semesterMapper.insert(semester);
-        return getById(semester.getSemesterId());
+        return semester.getSemesterId();
     }
 
     public Semester update(Long semesterId, Semester semester) {

@@ -52,7 +52,12 @@ public interface DepartmentMapper {
         keyProperty = "departmentId",
         keyColumn = "department_id"
     )
-    int insert(Department department);
+    int insertRow(Department department);
+
+    default Long insert(Department department) {
+        insertRow(department);
+        return department.getDepartmentId();
+    }
 
     @Update(
         """

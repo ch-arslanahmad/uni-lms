@@ -27,7 +27,7 @@ public class CourseMaterialService {
         );
     }
 
-    public CourseMaterial create(CourseMaterial material) {
+    public Long create(CourseMaterial material) {
         if (
             "link".equals(material.getMaterialType())
                 && (material.getExternalUrl() == null || material.getExternalUrl().isBlank())
@@ -38,7 +38,7 @@ public class CourseMaterialService {
             );
         }
         materialMapper.insert(material);
-        return getById(material.getMaterialId());
+        return material.getMaterialId();
     }
 
     public void delete(Long materialId) {

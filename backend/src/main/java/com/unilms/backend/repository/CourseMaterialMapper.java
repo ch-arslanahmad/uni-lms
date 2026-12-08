@@ -46,7 +46,12 @@ public interface CourseMaterialMapper {
         keyProperty = "materialId",
         keyColumn = "learning_material_id"
     )
-    int insert(CourseMaterial material);
+    int insertRow(CourseMaterial material);
+
+    default Long insert(CourseMaterial material) {
+        insertRow(material);
+        return material.getMaterialId();
+    }
 
     @Delete("DELETE FROM learning_material WHERE learning_material_id = #{materialId}")
     int delete(@Param("materialId") Long materialId);

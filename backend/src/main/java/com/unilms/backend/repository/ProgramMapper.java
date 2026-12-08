@@ -40,7 +40,12 @@ public interface ProgramMapper {
         keyProperty = "programId",
         keyColumn = "program_id"
     )
-    int insert(Program program);
+    int insertRow(Program program);
+
+    default Long insert(Program program) {
+        insertRow(program);
+        return program.getProgramId();
+    }
 
     @Update(
         """

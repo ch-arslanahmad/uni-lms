@@ -50,7 +50,12 @@ public interface CourseEventMapper {
         keyProperty = "eventId",
         keyColumn = "calendar_event_id"
     )
-    int insert(CourseEvent event);
+    int insertRow(CourseEvent event);
+
+    default Long insert(CourseEvent event) {
+        insertRow(event);
+        return event.getEventId();
+    }
 
     @Update(
         """

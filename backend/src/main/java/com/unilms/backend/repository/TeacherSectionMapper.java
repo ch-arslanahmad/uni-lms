@@ -41,7 +41,12 @@ public interface TeacherSectionMapper {
         keyProperty = "teacherSectionId",
         keyColumn = "teacher_section_id"
     )
-    int insert(TeacherSection teacherSection);
+    int insertRow(TeacherSection teacherSection);
+
+    default Long insert(TeacherSection teacherSection) {
+        insertRow(teacherSection);
+        return teacherSection.getTeacherSectionId();
+    }
 
     @Delete("DELETE FROM teacher_section WHERE teacher_section_id = #{teacherSectionId}")
     int delete(@Param("teacherSectionId") Long teacherSectionId);

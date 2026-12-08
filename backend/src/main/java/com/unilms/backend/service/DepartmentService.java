@@ -24,9 +24,9 @@ public class DepartmentService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
     }
 
-    public Department create(Department department) {
+    public Long create(Department department) {
         departmentMapper.insert(department);
-        return getById(department.getDepartmentId());
+        return department.getDepartmentId();
     }
 
     public Department update(Long departmentId, Department department) {

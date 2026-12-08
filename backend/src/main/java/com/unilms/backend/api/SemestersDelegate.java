@@ -33,8 +33,8 @@ public class SemestersDelegate implements SemestersApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Semester> createSemester(SemesterWrite body) {
-        var created = semesterService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = semesterService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(semesterService.getById(createdId)));
     }
 
     @Override

@@ -54,12 +54,12 @@ public class DatesheetDelegate implements DatesheetApiDelegate {
         Long sectionId,
         ExamDatesheetWrite examDatesheetWrite
     ) {
-        var created = examDatesheetService.create(
+        Long createdId = examDatesheetService.create(
             sectionId,
             dtoMapper.toModel(examDatesheetWrite)
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(examDatesheetService.getById(createdId))
         );
     }
 

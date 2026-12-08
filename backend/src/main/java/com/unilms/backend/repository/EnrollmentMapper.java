@@ -153,7 +153,12 @@ public interface EnrollmentMapper {
         """
     )
     @Options(useGeneratedKeys = true, keyProperty = "enrollmentId", keyColumn = "enrollment_id")
-    int insert(Enrollment enrollment);
+    int insertRow(Enrollment enrollment);
+
+    default Long insert(Enrollment enrollment) {
+        insertRow(enrollment);
+        return enrollment.getEnrollmentId();
+    }
 
     @Insert(
         """

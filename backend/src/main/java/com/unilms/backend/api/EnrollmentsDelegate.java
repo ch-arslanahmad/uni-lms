@@ -39,8 +39,8 @@ public class EnrollmentsDelegate implements EnrollmentsApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Enrollment> createEnrollment(EnrollmentWrite body) {
-        var created = enrollmentService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = enrollmentService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(enrollmentService.getById(createdId)));
     }
 
     @Override

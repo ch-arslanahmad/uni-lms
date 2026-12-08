@@ -50,7 +50,12 @@ public interface ProgramCurriculumMapper {
         keyProperty = "programCurriculumId",
         keyColumn = "program_curriculum_id"
     )
-    int insert(ProgramCurriculum programCurriculum);
+    int insertRow(ProgramCurriculum programCurriculum);
+
+    default Long insert(ProgramCurriculum programCurriculum) {
+        insertRow(programCurriculum);
+        return programCurriculum.getProgramCurriculumId();
+    }
 
     @Delete(
         "DELETE FROM program_curriculum WHERE program_curriculum_id = #{programCurriculumId}"

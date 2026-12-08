@@ -27,10 +27,10 @@ public class CourseEventService {
         );
     }
 
-    public CourseEvent create(CourseEvent event) {
+    public Long create(CourseEvent event) {
         validateRange(event);
         eventMapper.insert(event);
-        return getById(event.getEventId());
+        return event.getEventId();
     }
 
     public CourseEvent update(Long eventId, CourseEvent event) {

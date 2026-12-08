@@ -19,27 +19,40 @@ public class ProgramService {
     }
 
     public Program getById(Long programId) {
-        return programMapper.find(programId, null).stream()
+        return programMapper
+            .find(programId, null)
+            .stream()
             .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found"));
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Program not found"
+                )
+            );
     }
 
-    public Program create(Program program) {
+    public Long create(Program program) {
         programMapper.insert(program);
-        return getById(program.getProgramId());
+        return program.getProgramId();
     }
 
     public Program update(Long programId, Program program) {
         program.setProgramId(programId);
         if (programMapper.update(program) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found");
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Program not found"
+            );
         }
         return getById(programId);
     }
 
     public void delete(Long programId) {
         if (programMapper.delete(programId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Program not found");
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Program not found"
+            );
         }
     }
 }

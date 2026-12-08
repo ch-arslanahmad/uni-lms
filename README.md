@@ -44,7 +44,7 @@ Each directory has its own README with the rules code there must follow — read
 
 The exam datesheet is administered centrally: one midterm and one final per section, each with a date, time and room, and publication recorded on the rows themselves. A single semester-level flag could only say that a datesheet existed, not what it contained, and it would have to agree with a second source of truth. The semester, class code and weekday are derived through the section and exam date instead of stored again.
 
-The next code milestone is assignments, assessments, submissions, grading and result publication. Its tables must follow the submitted proposal; the exam datesheet remains admin-owned in `exam_datesheet`.
+The next code step is assignments, assessments, submissions, grading and result publication. Its tables must follow the submitted proposal; the exam datesheet remains admin-owned in `exam_datesheet`.
 
 ## Setup
 

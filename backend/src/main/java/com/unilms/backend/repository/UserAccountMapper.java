@@ -53,7 +53,12 @@ public interface UserAccountMapper {
         keyProperty = "userId",
         keyColumn = "user_id"
     )
-    int insert(UserAccount userAccount);
+    int insertRow(UserAccount userAccount);
+
+    default Long insert(UserAccount userAccount) {
+        insertRow(userAccount);
+        return userAccount.getUserId();
+    }
 
     @Update(
         """

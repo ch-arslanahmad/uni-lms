@@ -41,9 +41,9 @@ public class EnrollmentService {
     }
 
     @Transactional
-    public Enrollment create(Enrollment enrollment) {
+    public Long create(Enrollment enrollment) {
         enrollmentMapper.insert(enrollment);
-        return getById(enrollment.getEnrollmentId());
+        return enrollment.getEnrollmentId();
     }
 
     @Transactional

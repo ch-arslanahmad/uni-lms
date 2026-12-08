@@ -2,6 +2,8 @@
 
 Spring Boot API between the React app and PostgreSQL.
 
+> **Storage engine (decision 35):** the file-storage module uses **SeaweedFS**, not MinIO. `minio/minio` was archived on 25 April 2026 and is no longer maintained; SeaweedFS is Apache-2.0, widely used and actively developed. The backend talks S3 through AWS SDK v2 with generic `APP_STORAGE_*` settings, so swapping engines later is a config change, not a code change.
+
 ## Responsibilities
 
 - Authentication and role checks (student, teacher, super admin).
@@ -40,7 +42,7 @@ Implementation follows dependency order. A module begins only after its prerequi
 | 1 Authentication and role-based access control          | Login, profile, and per-method authorization                                | 0             |
 | 2 Course content, timetable, and exam datesheet          | Proposal-aligned course content, recurring schedules, and admin-owned mid/final datesheet | 1 |
 | 3 Assessments, submissions, grading, and results          | Proposal-aligned assignments, assessments, submissions, grading, and result publication | 1, 2 |
-| 4 File storage                                          | MinIO object storage and file attachments                                   | 2, 3          |
+| 4 File storage                                          | SeaweedFS S3 object storage and file attachments                            | 2, 3          |
 | 5 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
 | 6 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
 | 7 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |

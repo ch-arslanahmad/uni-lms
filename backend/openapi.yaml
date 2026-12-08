@@ -43,6 +43,20 @@ tags:
     description: Student enrollments in sections
   - name: Timelines
     description: Section timeline slots (students & teachers)
+  - name: GradingWeights
+    description: Per-section weights for all graded work, stored as six category rows whose total is validated in the service
+  - name: Assignments
+    description: Coursework and lab assignments with their due dates
+  - name: Requirements
+    description: Written and attachment demands of an assignment or assessment
+  - name: DeadlineExtensions
+    description: Approved per-student deadline overrides on an assignment
+  - name: Submissions
+    description: Student submissions against an assignment
+  - name: FileRecords
+    description: Object-storage metadata for submission and assessment files
+  - name: Grades
+    description: Marks recorded for a submission, with publication state
 security:
   - cookieAuth: []
 
@@ -1432,6 +1446,529 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
 
+  /api/sections/{sectionId}/grading-weight:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [GradingWeights]
+      summary: List the six grading weight categories configured for a section
+      operationId: listGradingWeights
+      responses:
+        "200":
+          description: The six grading weights for the section
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GradingWeight"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [GradingWeights]
+      summary: Replace all six grading weights for a section; the total must be 100
+      operationId: replaceGradingWeights
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradingWeightWrite"
+      responses:
+        "200":
+          description: The six grading weights after replacement
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GradingWeight"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/sections/{sectionId}/assignments:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Assignments]
+      summary: List assignments for a section
+      operationId: listAssignments
+      responses:
+        "200":
+          description: Assignments for the section
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Assignment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Assignments]
+      summary: Create an assignment for a section
+      operationId: createAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentWrite"
+      responses:
+        "201":
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assignments/{assignmentId}:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentId"
+    get:
+      tags: [Assignments]
+      summary: Get one assignment
+      operationId: getAssignment
+      responses:
+        "200":
+          description: The assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Assignments]
+      summary: Update an assignment
+      operationId: updateAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentWrite"
+      responses:
+        "200":
+          description: Assignment updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Assignment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Assignments]
+      summary: Delete an assignment
+      operationId: deleteAssignment
+      responses:
+        "204":
+          description: Assignment deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assignments/{assignmentId}/requirements:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentId"
+    get:
+      tags: [Requirements]
+      summary: List the demands of an assignment
+      operationId: listRequirements
+      responses:
+        "200":
+          description: Requirements for the assignment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Requirement"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Requirements]
+      summary: Add a demand to an assignment
+      operationId: createRequirement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequirementWrite"
+      responses:
+        "201":
+          description: Requirement created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requirement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/requirements/{requirementId}:
+    parameters:
+      - $ref: "#/components/parameters/RequirementId"
+    put:
+      tags: [Requirements]
+      summary: Update a requirement
+      operationId: updateRequirement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RequirementWrite"
+      responses:
+        "200":
+          description: Requirement updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Requirement"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Requirements]
+      summary: Delete a requirement
+      operationId: deleteRequirement
+      responses:
+        "204":
+          description: Requirement deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assignments/{assignmentId}/deadline-extensions:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentId"
+    get:
+      tags: [DeadlineExtensions]
+      summary: List approved extensions for an assignment
+      operationId: listDeadlineExtensions
+      responses:
+        "200":
+          description: Deadline extensions for the assignment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeadlineExtension"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [DeadlineExtensions]
+      summary: Approve a deadline extension for a student
+      operationId: createDeadlineExtension
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeadlineExtensionWrite"
+      responses:
+        "201":
+          description: Deadline extension approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeadlineExtension"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/deadline-extensions/{deadlineExtensionId}:
+    parameters:
+      - $ref: "#/components/parameters/DeadlineExtensionId"
+    put:
+      tags: [DeadlineExtensions]
+      summary: Update an approved extension
+      operationId: updateDeadlineExtension
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeadlineExtensionWrite"
+      responses:
+        "200":
+          description: Deadline extension updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeadlineExtension"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [DeadlineExtensions]
+      summary: Delete an approved extension
+      operationId: deleteDeadlineExtension
+      responses:
+        "204":
+          description: Deadline extension deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assignments/{assignmentId}/submissions:
+    parameters:
+      - $ref: "#/components/parameters/AssignmentId"
+    get:
+      tags: [Submissions]
+      summary: List submissions for an assignment
+      operationId: listSubmissions
+      responses:
+        "200":
+          description: Submissions for the assignment
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AssignmentSubmission"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Submissions]
+      summary: Submit an assignment
+      operationId: createSubmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentSubmissionWrite"
+      responses:
+        "201":
+          description: Submission created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSubmission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/submissions/{submissionId}:
+    parameters:
+      - $ref: "#/components/parameters/SubmissionId"
+    get:
+      tags: [Submissions]
+      summary: Get one submission
+      operationId: getSubmission
+      responses:
+        "200":
+          description: The submission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSubmission"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Submissions]
+      summary: Update a submission
+      operationId: updateSubmission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssignmentSubmissionWrite"
+      responses:
+        "200":
+          description: Submission updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentSubmission"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/submissions/{submissionId}/files:
+    parameters:
+      - $ref: "#/components/parameters/SubmissionId"
+    get:
+      tags: [FileRecords]
+      summary: List file metadata for a submission
+      operationId: listSubmissionFiles
+      responses:
+        "200":
+          description: Files attached to the submission
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FileRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [FileRecords]
+      summary: Record a file attached to a submission
+      operationId: recordSubmissionFile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FileRecordWrite"
+      responses:
+        "201":
+          description: File record created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/files/{fileRecordId}:
+    parameters:
+      - $ref: "#/components/parameters/FileRecordId"
+    delete:
+      tags: [FileRecords]
+      summary: Delete a file record
+      operationId: deleteFileRecord
+      responses:
+        "204":
+          description: File record deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/submissions/{submissionId}/grade:
+    parameters:
+      - $ref: "#/components/parameters/SubmissionId"
+    get:
+      tags: [Grades]
+      summary: Get the grade recorded for a submission
+      operationId: getSubmissionGrade
+      responses:
+        "200":
+          description: The grade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Grades]
+      summary: Record or correct a grade
+      operationId: saveSubmissionGrade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeWrite"
+      responses:
+        "200":
+          description: Grade saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/grades/{gradeId}/publish:
+    parameters:
+      - $ref: "#/components/parameters/GradeId"
+    post:
+      tags: [Grades]
+      summary: Publish a grade to the student
+      operationId: publishGrade
+      responses:
+        "200":
+          description: Grade published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -1530,6 +2067,48 @@ components:
         format: int64
     SlotId:
       name: slotId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    AssignmentId:
+      name: assignmentId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    RequirementId:
+      name: requirementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    DeadlineExtensionId:
+      name: deadlineExtensionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    SubmissionId:
+      name: submissionId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    FileRecordId:
+      name: fileRecordId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    GradeId:
+      name: gradeId
       in: path
       required: true
       schema:
@@ -2514,4 +3093,375 @@ components:
         message:
           type: string
         path:
+          type: string
+
+    WeightCategory:
+      type: string
+      enum:
+        - assignments
+        - lab
+        - quiz
+        - project
+        - midterm
+        - final
+
+    RequirementType:
+      type: string
+      enum:
+        - written
+        - attachment
+
+    SubmissionMode:
+      type: string
+      enum:
+        - upload
+        - physical
+
+    GradingWeight:
+      type: object
+      required:
+        - gradingWeightId
+        - sectionId
+        - categoryName
+        - weightPercent
+      properties:
+        gradingWeightId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        categoryName:
+          $ref: "#/components/schemas/WeightCategory"
+        weightPercent:
+          type: number
+
+    GradingWeightWrite:
+      type: object
+      description: All six grading weights for a section; their total must be 100.
+      required: [assignments, lab, quiz, project, midterm, final]
+      properties:
+        assignments:
+          type: number
+        lab:
+          type: number
+        quiz:
+          type: number
+        project:
+          type: number
+        midterm:
+          type: number
+        final:
+          type: number
+
+    Assignment:
+      type: object
+      required:
+        - assignmentId
+        - sectionId
+        - gradingWeightId
+        - title
+        - maxMarks
+        - opensAt
+        - deadline
+      properties:
+        assignmentId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        gradingWeightId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        instructions:
+          type: string
+        maxMarks:
+          type: number
+        opensAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        createdBy:
+          type: integer
+          format: int64
+          readOnly: true
+
+    AssignmentWrite:
+      type: object
+      required: [gradingWeightId, title, maxMarks, opensAt, deadline]
+      properties:
+        gradingWeightId:
+          type: integer
+          format: int64
+        title:
+          type: string
+          minLength: 1
+        instructions:
+          type: string
+        maxMarks:
+          type: number
+        opensAt:
+          type: string
+          format: date-time
+        deadline:
+          type: string
+          format: date-time
+
+    Requirement:
+      type: object
+      required: [requirementId, requirementType, isRequired]
+      properties:
+        requirementId:
+          type: integer
+          format: int64
+          readOnly: true
+        assignmentId:
+          type: integer
+          format: int64
+          nullable: true
+        assessmentId:
+          type: integer
+          format: int64
+          nullable: true
+        requirementType:
+          $ref: "#/components/schemas/RequirementType"
+        isRequired:
+          type: boolean
+
+    RequirementWrite:
+      type: object
+      required: [requirementType, isRequired]
+      properties:
+        requirementType:
+          $ref: "#/components/schemas/RequirementType"
+        isRequired:
+          type: boolean
+
+    DeadlineExtension:
+      type: object
+      required:
+        - deadlineExtensionId
+        - assignmentId
+        - studentId
+        - extendedUntil
+        - approvedBy
+        - approvedAt
+        - reason
+      properties:
+        deadlineExtensionId:
+          type: integer
+          format: int64
+          readOnly: true
+        assignmentId:
+          type: integer
+          format: int64
+        studentId:
+          type: integer
+          format: int64
+        extendedUntil:
+          type: string
+          format: date-time
+        approvedBy:
+          type: integer
+          format: int64
+          readOnly: true
+        approvedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        reason:
+          type: string
+          minLength: 1
+
+    DeadlineExtensionWrite:
+      type: object
+      required: [extendedUntil, reason]
+      properties:
+        extendedUntil:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+
+    AssignmentSubmission:
+      type: object
+      required:
+        - submissionId
+        - assignmentId
+        - studentId
+        - submissionMode
+        - firstSubmittedAt
+        - submittedAt
+      properties:
+        submissionId:
+          type: integer
+          format: int64
+          readOnly: true
+        assignmentId:
+          type: integer
+          format: int64
+        studentId:
+          type: integer
+          format: int64
+          readOnly: true
+        submissionMode:
+          $ref: "#/components/schemas/SubmissionMode"
+        firstSubmittedAt:
+          type: string
+          format: date-time
+        submittedAt:
+          type: string
+          format: date-time
+        isLocked:
+          type: boolean
+
+    AssignmentSubmissionWrite:
+      type: object
+      required: [submissionMode, firstSubmittedAt, submittedAt]
+      properties:
+        submissionMode:
+          $ref: "#/components/schemas/SubmissionMode"
+        firstSubmittedAt:
+          type: string
+          format: date-time
+        submittedAt:
+          type: string
+          format: date-time
+
+    FileRecord:
+      type: object
+      required:
+        - fileRecordId
+        - originalName
+        - mimeType
+        - byteSize
+        - sha256
+        - uploadedAt
+      properties:
+        fileRecordId:
+          type: integer
+          format: int64
+          readOnly: true
+        submissionId:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        assessmentAnswerId:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        assessmentId:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        learningMaterialId:
+          type: integer
+          format: int64
+          nullable: true
+          readOnly: true
+        originalName:
+          type: string
+          minLength: 1
+        storedLocation:
+          type: string
+          nullable: true
+        mimeType:
+          type: string
+          minLength: 1
+        byteSize:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+          minLength: 1
+        uploadedAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    FileRecordWrite:
+      type: object
+      required: [originalName, mimeType, byteSize, sha256]
+      properties:
+        originalName:
+          type: string
+          minLength: 1
+        mimeType:
+          type: string
+          minLength: 1
+        byteSize:
+          type: integer
+          format: int64
+        sha256:
+          type: string
+          minLength: 1
+
+    Grade:
+      type: object
+      required:
+        - gradeId
+        - submissionId
+        - gradedBy
+        - marksAwarded
+        - gradedAt
+        - updatedBy
+        - updatedAt
+      properties:
+        gradeId:
+          type: integer
+          format: int64
+          readOnly: true
+        submissionId:
+          type: integer
+          format: int64
+        gradedBy:
+          type: integer
+          format: int64
+          readOnly: true
+        marksAwarded:
+          type: number
+        feedback:
+          type: string
+        gradedAt:
+          type: string
+          format: date-time
+          readOnly: true
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          readOnly: true
+        updatedBy:
+          type: integer
+          format: int64
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    GradeWrite:
+      type: object
+      required: [marksAwarded]
+      properties:
+        marksAwarded:
+          type: number
+        feedback:
           type: string

@@ -48,9 +48,9 @@ public class ProgramCurriculumDelegate implements ProgramCurriculumApiDelegate {
     public ResponseEntity<ProgramCurriculum> createProgramCurriculum(
         ProgramCurriculumWrite body
     ) {
-        var created = programCurriculumService.create(dtoMapper.toModel(body));
+        Long createdId = programCurriculumService.create(dtoMapper.toModel(body));
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(programCurriculumService.getById(createdId))
         );
     }
 

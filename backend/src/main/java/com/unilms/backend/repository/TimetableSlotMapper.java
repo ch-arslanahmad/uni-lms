@@ -76,7 +76,12 @@ public interface TimetableSlotMapper {
         keyProperty = "slotId",
         keyColumn = "class_schedule_id"
     )
-    int insert(TimetableSlot slot);
+    int insertRow(TimetableSlot slot);
+
+    default Long insert(TimetableSlot slot) {
+        insertRow(slot);
+        return slot.getSlotId();
+    }
 
     @Update(
         """

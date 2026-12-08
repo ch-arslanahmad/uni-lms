@@ -76,7 +76,12 @@ public interface SectionMapper {
         keyProperty = "sectionId",
         keyColumn = "section_id"
     )
-    int insert(Section section);
+    int insertRow(Section section);
+
+    default Long insert(Section section) {
+        insertRow(section);
+        return section.getSectionId();
+    }
 
     @Update(
         """

@@ -24,9 +24,9 @@ public class TeacherSectionService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "TeacherSection not found"));
     }
 
-    public TeacherSection create(TeacherSection teacherSection) {
+    public Long create(TeacherSection teacherSection) {
         teacherSectionMapper.insert(teacherSection);
-        return getById(teacherSection.getTeacherSectionId());
+        return teacherSection.getTeacherSectionId();
     }
 
     public void delete(Long teacherSectionId) {

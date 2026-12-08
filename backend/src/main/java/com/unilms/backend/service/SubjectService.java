@@ -24,9 +24,9 @@ public class SubjectService {
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subject not found"));
     }
 
-    public Subject create(Subject subject) {
+    public Long create(Subject subject) {
         subjectMapper.insert(subject);
-        return getById(subject.getSubjectId());
+        return subject.getSubjectId();
     }
 
     public Subject update(Long subjectId, Subject subject) {

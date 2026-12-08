@@ -39,10 +39,10 @@ public class TimetableSlotService {
             );
     }
 
-    public TimetableSlot create(TimetableSlot slot) {
+    public Long create(TimetableSlot slot) {
         validateSlot(slot);
         timetableSlotMapper.insert(slot);
-        return getById(slot.getSlotId());
+        return slot.getSlotId();
     }
 
     public TimetableSlot update(Long slotId, TimetableSlot slot) {

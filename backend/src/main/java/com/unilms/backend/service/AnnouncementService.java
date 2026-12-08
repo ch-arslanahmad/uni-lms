@@ -27,9 +27,9 @@ public class AnnouncementService {
         );
     }
 
-    public Announcement create(Announcement announcement) {
+    public Long create(Announcement announcement) {
         announcementMapper.insert(announcement);
-        return getById(announcement.getAnnouncementId());
+        return announcement.getAnnouncementId();
     }
 
     public Announcement update(Long announcementId, Announcement announcement) {

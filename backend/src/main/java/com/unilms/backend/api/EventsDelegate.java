@@ -41,9 +41,9 @@ public class EventsDelegate implements EventsApiDelegate {
         var model = dtoMapper.toModel(courseEventWrite);
         model.setSectionId(sectionId);
         model.setCreatedBy(sectionAccessService.userId());
-        var created = eventService.create(model);
+        Long createdId = eventService.create(model);
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(eventService.getById(createdId))
         );
     }
 

@@ -43,9 +43,9 @@ public class MaterialsDelegate implements MaterialsApiDelegate {
         model.setSectionId(sectionId);
         model.setUploadedBy(sectionAccessService.userId());
         model.setCreatedAt(OffsetDateTime.now());
-        var created = materialService.create(model);
+        Long createdId = materialService.create(model);
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(materialService.getById(createdId))
         );
     }
 

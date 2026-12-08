@@ -80,7 +80,12 @@ public interface ExamDatesheetMapper {
         keyProperty = "examDatesheetId",
         keyColumn = "exam_datesheet_id"
     )
-    int insert(ExamDatesheet examDatesheet);
+    int insertRow(ExamDatesheet examDatesheet);
+
+    default Long insert(ExamDatesheet examDatesheet) {
+        insertRow(examDatesheet);
+        return examDatesheet.getExamDatesheetId();
+    }
 
     @Update(
         """

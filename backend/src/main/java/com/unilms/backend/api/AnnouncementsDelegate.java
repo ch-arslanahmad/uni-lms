@@ -43,9 +43,9 @@ public class AnnouncementsDelegate implements AnnouncementsApiDelegate {
         model.setSectionId(sectionId);
         model.setCreatedBy(sectionAccessService.userId());
         model.setCreatedAt(OffsetDateTime.now());
-        var created = announcementService.create(model);
+        Long createdId = announcementService.create(model);
         return ResponseEntity.status(HttpStatus.CREATED).body(
-            dtoMapper.toDto(created)
+            dtoMapper.toDto(announcementService.getById(createdId))
         );
     }
 

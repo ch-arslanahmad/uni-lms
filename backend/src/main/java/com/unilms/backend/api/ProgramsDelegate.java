@@ -33,8 +33,8 @@ public class ProgramsDelegate implements ProgramsApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Program> createProgram(ProgramWrite body) {
-        var created = programService.create(dtoMapper.toModel(body));
-        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(created));
+        Long createdId = programService.create(dtoMapper.toModel(body));
+        return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(programService.getById(createdId)));
     }
 
     @Override
