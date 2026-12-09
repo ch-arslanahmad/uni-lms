@@ -642,17 +642,16 @@ JOIN grading_weight gw
     ON gw.section_id = sec.section_id AND gw.category_name = k.category;
 
 -- ---------------------------------------------------------------------------
--- assessment_question (480): two per assessment, 50 marks each.
+-- assessment_question (360): two per quiz/midterm/final; projects have none.
 -- ---------------------------------------------------------------------------
-INSERT INTO assessment_question (assessment_id, question_type, prompt, marks, created_at)
+INSERT INTO assessment_question (assessment_id, prompt, created_at)
 SELECT
     a.assessment_id,
-    CASE WHEN a.mode = 'mcq' THEN 'mcq' ELSE 'written' END,
     'Question ' || q.n || ' for ' || a.assessment_id,
-    50.00::numeric,
     TIMESTAMPTZ '2025-10-01 00:00:00+00'
 FROM assessment a
-CROSS JOIN (VALUES (1), (2)) AS q(n);
+CROSS JOIN (VALUES (1), (2)) AS q(n)
+WHERE a.kind <> 'project';
 
 -- ---------------------------------------------------------------------------
 -- assessment_option (480): four choices per mcq question, first one correct.
@@ -681,8 +680,8 @@ JOIN enrollment e
     ON e.section_id = a.section_id;
 
 -- ---------------------------------------------------------------------------
--- assessment_answer (480): one per question per attempt, with the payload
--- matching the question type and marks within the question's 50.
+-- assessment_answer (360): one per question per attempt, with the payload
+-- matching the question type and marks within its derived share.
 -- ---------------------------------------------------------------------------
 INSERT INTO assessment_answer (
     assessment_attempt_id, assessment_question_id, assessment_option_id,
@@ -691,20 +690,22 @@ INSERT INTO assessment_answer (
 SELECT
     att.assessment_attempt_id,
     q.assessment_question_id,
-    CASE WHEN q.question_type = 'mcq' THEN (
+    CASE WHEN a.mode = 'mcq' THEN (
         SELECT opt.assessment_option_id
         FROM assessment_option opt
         WHERE opt.assessment_question_id = q.assessment_question_id
         ORDER BY opt.assessment_option_id
         LIMIT 1
     ) END,
-    CASE WHEN q.question_type = 'written'
+    CASE WHEN a.mode <> 'mcq'
         THEN 'Answer for question ' || q.assessment_question_id END,
-    CASE WHEN q.question_type = 'mcq' THEN 50.00::numeric ELSE 25.00::numeric END,
+    a.max_marks / 2,
     'Seeded answer'
 FROM assessment_attempt att
 JOIN assessment_question q
-    ON q.assessment_id = att.assessment_id;
+    ON q.assessment_id = att.assessment_id
+JOIN assessment a
+    ON a.assessment_id = att.assessment_id;
 
 -- ---------------------------------------------------------------------------
 -- viva_record (60): one per project attempt, including absent cases at 0 marks.
@@ -731,5 +732,41 @@ JOIN section sec
 JOIN teacher_section ts
     ON ts.section_id = sec.section_id
 WHERE a.kind = 'project';
+
+-- ---------------------------------------------------------------------------
+-- grade (240): one overall result per attempt, summing answer marks and viva.
+-- ---------------------------------------------------------------------------
+INSERT INTO grade (
+    assessment_attempt_id, graded_by, marks_awarded, feedback, graded_at,
+    published_at, updated_by, updated_at
+)
+SELECT
+    att.assessment_attempt_id,
+    ts.teacher_id,
+    LEAST(
+        a.max_marks,
+        (
+            SELECT COALESCE(SUM(ans.marks_awarded), 0)
+            FROM assessment_answer ans
+            WHERE ans.assessment_attempt_id = att.assessment_attempt_id
+        ) + (
+            SELECT COALESCE(SUM(v.marks_awarded), 0)
+            FROM viva_record v
+            WHERE v.assessment_attempt_id = att.assessment_attempt_id
+        )
+    )::numeric,
+    'Result for attempt ' || att.assessment_attempt_id,
+    TIMESTAMPTZ '2025-10-21 00:00:00+00',
+    CASE WHEN att.assessment_attempt_id % 2 = 0
+        THEN TIMESTAMPTZ '2025-10-25 00:00:00+00' END,
+    ts.teacher_id,
+    TIMESTAMPTZ '2025-10-21 00:00:00+00'
+FROM assessment_attempt att
+JOIN assessment a
+    ON a.assessment_id = att.assessment_id
+JOIN section sec
+    ON sec.section_id = a.section_id
+JOIN teacher_section ts
+    ON ts.section_id = sec.section_id;
 
 COMMIT;

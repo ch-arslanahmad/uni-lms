@@ -350,14 +350,12 @@ CREATE TABLE IF NOT EXISTS assessment (
     )
 );
 
--- One assessment question; MCQ uses assessment_option, written uses text_answer,
--- attachment uses files via assessment_answer_id. Midterm/final are paper mode.
+-- Quiz and paper questions only; projects have none and are graded by viva.
+-- Marks derive from assessment.max_marks; answer type comes from assessment.mode.
 CREATE TABLE IF NOT EXISTS assessment_question (
     assessment_question_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     assessment_id INTEGER NOT NULL REFERENCES assessment (assessment_id),
-    question_type TEXT NOT NULL CHECK (question_type IN ('mcq', 'written', 'attachment')),
     prompt TEXT NOT NULL,
-    marks NUMERIC(5, 2) NOT NULL CHECK (marks > 0),
     created_at TIMESTAMPTZ NOT NULL,
     CONSTRAINT assessment_question_prompt_not_blank CHECK (prompt ~ '\S')
 );
@@ -447,10 +445,12 @@ CREATE TABLE IF NOT EXISTS assignment_submission (
 
 );
 
--- The mark recorded for one submission, with its publication state and any correction stamp.
+-- Overall result for one student's work, with its publication and correction stamps.
+-- Exactly one parent: an assignment submission or an assessment attempt.
 CREATE TABLE IF NOT EXISTS grade (
     grade_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    submission_id INTEGER NOT NULL REFERENCES assignment_submission (submission_id),
+    submission_id INTEGER REFERENCES assignment_submission (submission_id),
+    assessment_attempt_id INTEGER REFERENCES assessment_attempt (assessment_attempt_id),
     graded_by INTEGER NOT NULL REFERENCES user_account (user_id),
     marks_awarded NUMERIC(5, 2) NOT NULL CHECK (marks_awarded >= 0),
     feedback TEXT,
@@ -459,7 +459,11 @@ CREATE TABLE IF NOT EXISTS grade (
     updated_by INTEGER NOT NULL REFERENCES user_account (user_id),
     updated_at TIMESTAMPTZ NOT NULL,
 
-    UNIQUE(submission_id)
+    CONSTRAINT grade_exactly_one_parent CHECK (
+        num_nonnulls(submission_id, assessment_attempt_id) = 1
+    ),
+    UNIQUE (submission_id),
+    UNIQUE (assessment_attempt_id)
 
 );
 
@@ -490,6 +494,7 @@ CREATE TABLE IF NOT EXISTS viva_record (
 CREATE TABLE IF NOT EXISTS file_record (
     file_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     submission_id INTEGER REFERENCES assignment_submission (submission_id) ,
+    assessment_attempt_id INTEGER REFERENCES assessment_attempt (assessment_attempt_id),
     assessment_answer_id INTEGER REFERENCES assessment_answer (assessment_answer_id),
     assessment_id INTEGER REFERENCES assessment (assessment_id),
     learning_material_id INTEGER REFERENCES learning_material (learning_material_id),
@@ -505,7 +510,7 @@ CREATE TABLE IF NOT EXISTS file_record (
     CONSTRAINT file_record_mime_type_not_blank CHECK (mime_type ~ '\S'),
     CONSTRAINT file_record_sha256_not_blank CHECK (sha256 ~ '\S'),
     CONSTRAINT file_record_exactly_one_parent CHECK (
-        num_nonnulls(submission_id, assessment_answer_id, assessment_id, learning_material_id, saved_report_key) = 1
+        num_nonnulls(submission_id, assessment_attempt_id, assessment_answer_id, assessment_id, learning_material_id, saved_report_key) = 1
     ),
     UNIQUE (saved_by, saved_report_key),
     -- separately added for readability
