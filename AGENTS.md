@@ -56,7 +56,7 @@ Contract-first: `backend/openapi.yaml` is the source of truth. Maven generates t
 ## Scope and conventions
 
 - Previous decisions stand unless a change is demonstrably better. Do not silently reopen closed scope.
-- Chosen readings of the brief that must stay: retake uses the most recent result, not the university's better-grade rule; MCQ scores and correct options are revealed on submission while other grades wait for teacher publication; proposals already submitted are reference only.
+- Chosen readings of the brief that must stay: one attempt per student per assessment (retakes are not supported); MCQ scores and correct options are revealed on submission while other grades wait for teacher publication; proposals already submitted are reference only.
 - Black-box proof (curl, Postman, browser) is valid test evidence. The only test code is the context-load test.
 - CI (`.github/workflows/ci.yml`) builds the frontend only (`npm ci`, lint, build). Backend correctness is enforced by the local hooks, not CI.
 - No local-state leakage: tracked artifacts (code, comments, docs, commits, PRs) must not name paths that `git ls-files` does not list. Check before citing a path; a path that is untracked or machine-specific stays out.

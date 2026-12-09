@@ -6,7 +6,7 @@ Schema, data and SQL for uni-lms. Runs on PostgreSQL without the frontend or bac
 
 ```
 database/
-├── schema.sql      14 tables (9 academic + 5 content/schedule/datesheet), constraints and overlap checks
+├── schema.sql      28 tables, constraints and overlap checks
 ├── seed/
 │   └── seed.sql    50+ rows per current table, including one admin account
 ├── queries/        WHERE, ORDER BY, GROUP BY, JOIN, CASE, subquery, aggregate (planned)
@@ -29,6 +29,19 @@ A `section` row is one course offered to one class group in one term. The class 
 - No application logic here. Authorization and business rules that need a session live in `backend/`.
 - Role-dependent checks are deferred; `schema.sql` states this explicitly.
 - Forms and reports are demonstrated through the frontend, but the SQL behind them belongs here.
+
+## Grading shape
+
+- `grading_weight` holds six category rows per section, totaling 100. The sum is checked in `GradingWeightService`, not by a cross-row constraint.
+- `assessment_question` stores no marks. A question's marks are derived as `assessment.max_marks / COUNT(questions)`, with the remainder distributed so the questions sum to the total. Teachers enter only the total.
+- Project assessments have no questions. Their attempt is graded through `viva_record` on the attempt; never seed questions for `kind = 'project'`.
+- `grade` is the overall result for exactly one parent: an assignment submission or an assessment attempt. Raw marks live in `grade` for assignments, and in `assessment_answer` and `viva_record` for assessments.
+
+### Viva
+
+- A viva is required before publishing for physical assignment/lab submissions (`viva_record.submission_id`) and for project attempts (`viva_record.assessment_attempt_id`). Upload submissions and quiz, midterm and final attempts have no viva requirement.
+- A missed viva is recorded as `status = 'absent'`, with `conducted_at IS NULL` and `marks_awarded = 0`. That row permits publication and contributes zero marks; no row at all leaves the grade unpublished.
+- The requirement is enforced in the backend service layer, not by a database constraint: the schema permits an attempt or submission with no viva row.
 
 ## Class schedule overlap rules
 

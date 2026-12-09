@@ -7,13 +7,13 @@ Spring Boot API between the React app and PostgreSQL.
 ## Responsibilities
 
 - Authentication and role checks (student, teacher, super admin).
-- Transactions for the two atomic operations: grading a submission and CSV import.
+- Transactions for atomic writes, including grading submissions and assessment attempts, updating project vivas, and CSV import.
 - Query filtering by section membership.
 
 ## Current state
 
 - Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
-- 66 OpenAPI operations are defined: 44 core/auth operations and 22 for course content, class schedule and the exam datesheet.
+- 115 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions and grading.
 - Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 31 per-method role and ownership checks across the nine resource delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
 - The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
@@ -23,6 +23,13 @@ Spring Boot API between the React app and PostgreSQL.
 - No SQL in controllers. Controllers → services → repositories.
 - Business rules that need session context live here; everything that must never be false lives in `../database/`.
 - The frontend never connects to PostgreSQL directly.
+
+## Assessment grading design
+
+- `AssessmentService` validates assessment kind, mode, weight and time window. It derives each question's share from the assessment maximum; questions do not store their own marks.
+- Attempt answers and viva records store the marks used to calculate an attempt's grade. `GradeService.saveAttemptGrade` validates those marks and calculates the total instead of trusting a client-supplied total. Written-answer marks cannot be changed after the grade is published.
+- `VivaRecordService` owns the project-viva workflow: confirm the attempt belongs to a project assessment, use the authenticated caller as teacher, and enforce the conducted/absent rules. A project grade cannot be published until its viva record exists, and its viva cannot change after publication.
+- PostgreSQL enforces row-level facts such as one attempt per student and assessment, valid parent relationships, and absent-viva rows having no conducted time and zero marks. Session-dependent rules stay in the services and delegate authorization checks.
 
 ## Authentication
 

@@ -8,7 +8,7 @@ A university learning management system, where students, instructors and adminis
 - **Instructors** manage course offerings, create and grade assignments, and publish announcements.
 - **Administrators** maintain users, courses and enrollment, with validated data-entry forms behind every write.
 
-The database and Spring Boot API cover the nine core academic tables plus the proposal-aligned course content, class schedule and exam datesheet tables. The React single-page app is the only client; it never talks to PostgreSQL directly.
+The database and Spring Boot API cover 28 tables across the core academic, course content, class schedule, exam datesheet, assignment, assessment, and grading domains. The React single-page app is the only client; it never talks to PostgreSQL directly.
 
 ## Stack
 
@@ -32,19 +32,19 @@ Each directory has its own README with the rules code there must follow — read
 - [backend/README.md](backend/README.md), layering, security, atomic ops
 - [database/README.md](database/README.md), layout, schema/seed rules, tests
 
-## Status (6 Dec 2026)
+## Status (8 Dec 2026)
 
 | Area | State |
 | --- | --- |
 | Frontend | Phase 1 complete. Role screens run on `src/mock/` with `localStorage`; Phase 2 HTTP wiring is pending. |
-| Backend | 66 OpenAPI operations are defined. Core auth/RBAC and the content, schedule and exam-datesheet operations are implemented; the public datesheet exposes only published midterm/final rows. |
-| Database | `schema.sql` has 14 tables (9 core + 5 course-content/schedule/datesheet). Those tables use the submitted proposal names and columns; `seed.sql` gives each 60 scenario-valid rows. |
-| Verification | Fresh Docker database initialization and backend compile pass. Targeted curl proof covers publication, access control, CRUD mappings, and schedule conflict behavior. |
-| Deliverables still open | Assessment and grading implementation, Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
+| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts and grading operations are implemented. |
+| Database | `schema.sql` has 28 tables: 9 core, 5 course-content/schedule/datesheet, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
+| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for both coursework and assessment table sets pass. |
+| Deliverables still open | Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
 
 The exam datesheet is administered centrally: one midterm and one final per section, each with a date, time and room, and publication recorded on the rows themselves. A single semester-level flag could only say that a datesheet existed, not what it contained, and it would have to agree with a second source of truth. The semester, class code and weekday are derived through the section and exam date instead of stored again.
 
-The next code step is assignments, assessments, submissions, grading and result publication. Its tables must follow the submitted proposal; the exam datesheet remains admin-owned in `exam_datesheet`.
+Module 3 backend implementation and black-box proof are complete. Attempt grades are calculated from answers or project viva marks, and published grades prevent further answer-mark or viva changes.
 
 ## Setup
 
