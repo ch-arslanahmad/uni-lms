@@ -3,7 +3,6 @@ package com.unilms.backend.service;
 import com.unilms.backend.config.security.SectionAccessService;
 import com.unilms.backend.model.Assignment;
 import com.unilms.backend.repository.AssignmentMapper;
-import java.time.OffsetDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -24,19 +23,21 @@ public class AssignmentService {
     }
 
     public Assignment getById(Long assignmentId) {
-        return assignmentMapper.findById(assignmentId).orElseThrow(() ->
-            new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Assignment not found"
-            )
-        );
+        return assignmentMapper
+            .findById(assignmentId)
+            .orElseThrow(() ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Assignment not found"
+                )
+            );
     }
 
     public Long create(Long sectionId, Assignment assignment) {
         sectionService.getById(sectionId);
         assignment.setSectionId(sectionId);
         if (assignment.getCreatedBy() == null) {
-            assignment.setCreatedBy(sectionAccessService.userId());
+            assignment.setCreatedBy(sectionAccessService.getCurrentUserId());
         }
         assignmentMapper.insert(assignment);
         return assignment.getAssignmentId();

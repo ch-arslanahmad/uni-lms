@@ -21,8 +21,8 @@ public class DeadlineExtensionService {
         return deadlineExtensionMapper.findByAssignmentId(assignmentId);
     }
 
-    public DeadlineExtension getByAssignmentAndStudent(Long assignmentId, Long studentId) {
-        return deadlineExtensionMapper.findByAssignmentAndStudent(assignmentId, studentId)
+    public DeadlineExtension getByAssignmentIdAndStudentId(Long assignmentId, Long studentId) {
+        return deadlineExtensionMapper.findByAssignmentIdAndStudentId(assignmentId, studentId)
             .orElseThrow(() ->
                 new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -42,7 +42,7 @@ public class DeadlineExtensionService {
 
     public Long create(DeadlineExtension extension) {
         if (extension.getApprovedBy() == null) {
-            extension.setApprovedBy(sectionAccessService.userId());
+            extension.setApprovedBy(sectionAccessService.getCurrentUserId());
         }
         if (extension.getApprovedAt() == null) {
             extension.setApprovedAt(OffsetDateTime.now());

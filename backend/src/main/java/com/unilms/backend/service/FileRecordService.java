@@ -19,6 +19,10 @@ public class FileRecordService {
         return fileRecordMapper.findBySubmissionId(submissionId);
     }
 
+    public List<FileRecord> findByAttemptId(Long assessmentAttemptId) {
+        return fileRecordMapper.findByAttemptId(assessmentAttemptId);
+    }
+
     public FileRecord getById(Long fileRecordId) {
         return fileRecordMapper.findById(fileRecordId).orElseThrow(() ->
             new ResponseStatusException(

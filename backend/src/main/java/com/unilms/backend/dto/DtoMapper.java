@@ -14,6 +14,15 @@ import com.unilms.backend.model.Subject;
 import com.unilms.backend.model.TeacherSection;
 import com.unilms.backend.model.TimetableSlot;
 import com.unilms.backend.model.UserAccount;
+import com.unilms.backend.model.Grade;
+import com.unilms.backend.model.Assessment;
+import com.unilms.backend.model.AssessmentQuestion;
+import com.unilms.backend.model.AssessmentOption;
+import com.unilms.backend.model.FileRecord;
+import com.unilms.backend.model.Assignment;
+import com.unilms.backend.model.Requirement;
+import com.unilms.backend.model.DeadlineExtension;
+import com.unilms.backend.model.AssignmentSubmission;
 import com.unilms.backend.model.generated.DepartmentWrite;
 import com.unilms.backend.model.generated.AnnouncementWrite;
 import com.unilms.backend.model.generated.CourseEventWrite;
@@ -32,10 +41,264 @@ import com.unilms.backend.model.generated.TeacherSectionWrite;
 import com.unilms.backend.model.generated.TimetableDay;
 import com.unilms.backend.model.generated.TimetableSlotWrite;
 import com.unilms.backend.model.generated.UserAccountWrite;
+import com.unilms.backend.model.generated.GradeWrite;
+import com.unilms.backend.model.generated.AssessmentWrite;
+import com.unilms.backend.model.generated.AssessmentQuestionWrite;
+import com.unilms.backend.model.generated.AssessmentOptionWrite;
+import com.unilms.backend.model.generated.FileRecordWrite;
+import com.unilms.backend.model.generated.AssignmentWrite;
+import com.unilms.backend.model.generated.RequirementWrite;
+import com.unilms.backend.model.generated.RequirementType;
+import com.unilms.backend.model.generated.DeadlineExtensionWrite;
+import com.unilms.backend.model.generated.AssignmentSubmissionWrite;
+import com.unilms.backend.model.generated.SubmissionMode;
 import org.springframework.stereotype.Component;
 
 @Component
 public class DtoMapper {
+
+    public AssessmentOption toModel(AssessmentOptionWrite w) {
+        var m = new AssessmentOption();
+        m.setLabel(w.getLabel());
+        m.setIsCorrect(w.getIsCorrect());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.AssessmentOption toDto(AssessmentOption m) {
+        var d = new com.unilms.backend.model.generated.AssessmentOption();
+        d.setAssessmentOptionId(m.getAssessmentOptionId());
+        d.setAssessmentQuestionId(m.getAssessmentQuestionId());
+        d.setLabel(m.getLabel());
+        d.setIsCorrect(m.getIsCorrect());
+        return d;
+    }
+
+    public Assignment toModel(AssignmentWrite w) {
+        var m = new Assignment();
+        m.setGradingWeightId(w.getGradingWeightId());
+        m.setTitle(w.getTitle());
+        m.setInstructions(w.getInstructions());
+        m.setMaxMarks(w.getMaxMarks());
+        m.setOpensAt(w.getOpensAt());
+        m.setDeadline(w.getDeadline());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Assignment toDto(Assignment m) {
+        var d = new com.unilms.backend.model.generated.Assignment();
+        d.setAssignmentId(m.getAssignmentId());
+        d.setSectionId(m.getSectionId());
+        d.setGradingWeightId(m.getGradingWeightId());
+        d.setTitle(m.getTitle());
+        d.setInstructions(m.getInstructions());
+        d.setMaxMarks(m.getMaxMarks());
+        d.setOpensAt(m.getOpensAt());
+        d.setDeadline(m.getDeadline());
+        d.setPublishedAt(m.getPublishedAt());
+        d.setCreatedBy(m.getCreatedBy());
+        return d;
+    }
+
+    public Requirement toModel(RequirementWrite w) {
+        var m = new Requirement();
+        m.setRequirementType(w.getRequirementType().getValue());
+        m.setIsRequired(w.getIsRequired());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Requirement toDto(Requirement m) {
+        var d = new com.unilms.backend.model.generated.Requirement();
+        d.setRequirementId(m.getRequirementId());
+        d.setAssignmentId(m.getAssignmentId());
+        d.setAssessmentId(m.getAssessmentId());
+        d.setRequirementType(RequirementType.fromValue(m.getRequirementType()));
+        d.setIsRequired(m.getIsRequired());
+        return d;
+    }
+
+    public DeadlineExtension toModel(DeadlineExtensionWrite w) {
+        var m = new DeadlineExtension();
+        m.setStudentId(w.getStudentId());
+        m.setExtendedUntil(w.getExtendedUntil());
+        m.setReason(w.getReason());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.DeadlineExtension toDto(DeadlineExtension m) {
+        var d = new com.unilms.backend.model.generated.DeadlineExtension();
+        d.setDeadlineExtensionId(m.getDeadlineExtensionId());
+        d.setAssignmentId(m.getAssignmentId());
+        d.setStudentId(m.getStudentId());
+        d.setExtendedUntil(m.getExtendedUntil());
+        d.setApprovedBy(m.getApprovedBy());
+        d.setApprovedAt(m.getApprovedAt());
+        d.setReason(m.getReason());
+        return d;
+    }
+
+    public AssignmentSubmission toModel(AssignmentSubmissionWrite w) {
+        var m = new AssignmentSubmission();
+        m.setSubmissionMode(w.getSubmissionMode().getValue());
+        m.setFirstSubmittedAt(w.getFirstSubmittedAt());
+        m.setSubmittedAt(w.getSubmittedAt());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.AssignmentSubmission toDto(AssignmentSubmission m) {
+        var d = new com.unilms.backend.model.generated.AssignmentSubmission();
+        d.setSubmissionId(m.getSubmissionId());
+        d.setAssignmentId(m.getAssignmentId());
+        d.setStudentId(m.getStudentId());
+        d.setSubmissionMode(SubmissionMode.fromValue(m.getSubmissionMode()));
+        d.setFirstSubmittedAt(m.getFirstSubmittedAt());
+        d.setSubmittedAt(m.getSubmittedAt());
+        d.setIsLocked(m.getIsLocked());
+        return d;
+    }
+
+    public FileRecord toModel(FileRecordWrite w) {
+        var m = new FileRecord();
+        m.setOriginalName(w.getOriginalName());
+        m.setMimeType(w.getMimeType());
+        m.setByteSize(w.getByteSize());
+        m.setSha256(w.getSha256());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.FileRecord toDto(FileRecord m) {
+        var d = new com.unilms.backend.model.generated.FileRecord();
+        d.setFileRecordId(m.getFileRecordId());
+        d.setSubmissionId(m.getSubmissionId());
+        d.setAssessmentAttemptId(m.getAssessmentAttemptId());
+        d.setAssessmentAnswerId(m.getAssessmentAnswerId());
+        d.setAssessmentId(m.getAssessmentId());
+        d.setLearningMaterialId(m.getLearningMaterialId());
+        d.setOriginalName(m.getOriginalName());
+        d.setStoredLocation(m.getStoredLocation());
+        d.setMimeType(m.getMimeType());
+        d.setByteSize(m.getByteSize());
+        d.setSha256(m.getSha256());
+        d.setUploadedAt(m.getUploadedAt());
+        return d;
+    }
+
+    public Assessment toModel(AssessmentWrite w) {
+        var m = new Assessment();
+        m.setGradingWeightId(w.getGradingWeightId());
+        m.setTitle(w.getTitle());
+        m.setInstructions(w.getInstructions());
+        m.setKind(w.getKind().getValue());
+        m.setMode(w.getMode().getValue());
+        m.setPhysicalRoom(w.getPhysicalRoom());
+        m.setMaxMarks(w.getMaxMarks());
+        m.setOpensAt(w.getOpensAt());
+        m.setDeadline(w.getDeadline());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Assessment toDto(Assessment m) {
+        var d = new com.unilms.backend.model.generated.Assessment();
+        d.setAssessmentId(m.getAssessmentId());
+        d.setSectionId(m.getSectionId());
+        d.setGradingWeightId(m.getGradingWeightId());
+        d.setTitle(m.getTitle());
+        d.setInstructions(m.getInstructions());
+        d.setKind(com.unilms.backend.model.generated.Assessment.KindEnum.fromValue(m.getKind()));
+        d.setMode(com.unilms.backend.model.generated.Assessment.ModeEnum.fromValue(m.getMode()));
+        d.setPhysicalRoom(m.getPhysicalRoom());
+        d.setMaxMarks(m.getMaxMarks());
+        d.setOpensAt(m.getOpensAt());
+        d.setDeadline(m.getDeadline());
+        d.setPublishedAt(m.getPublishedAt());
+        d.setCreatedBy(m.getCreatedBy());
+        return d;
+    }
+
+    public AssessmentQuestion toModel(AssessmentQuestionWrite w) {
+        var m = new AssessmentQuestion();
+        m.setPrompt(w.getPrompt());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.AssessmentQuestion toDto(AssessmentQuestion m) {
+        var d = new com.unilms.backend.model.generated.AssessmentQuestion();
+        d.setAssessmentQuestionId(m.getAssessmentQuestionId());
+        d.setAssessmentId(m.getAssessmentId());
+        d.setPrompt(m.getPrompt());
+        d.setCreatedAt(m.getCreatedAt());
+        return d;
+    }
+
+    public com.unilms.backend.model.generated.AssessmentAttempt toDto(
+        com.unilms.backend.model.AssessmentAttempt m
+    ) {
+        var d = new com.unilms.backend.model.generated.AssessmentAttempt();
+        d.setAssessmentAttemptId(m.getAssessmentAttemptId());
+        d.setAssessmentId(m.getAssessmentId());
+        d.setStudentId(m.getStudentId());
+        d.setSubmittedAt(m.getSubmittedAt());
+        return d;
+    }
+
+    public com.unilms.backend.model.AssessmentAnswer toModel(
+        com.unilms.backend.model.generated.AssessmentAnswerWrite w
+    ) {
+        var m = new com.unilms.backend.model.AssessmentAnswer();
+        m.setAssessmentOptionId(w.getAssessmentOptionId());
+        m.setTextAnswer(w.getTextAnswer());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.AssessmentAnswer toDto(
+        com.unilms.backend.model.AssessmentAnswer m
+    ) {
+        var d = new com.unilms.backend.model.generated.AssessmentAnswer();
+        d.setAssessmentAnswerId(m.getAssessmentAnswerId());
+        d.setAssessmentAttemptId(m.getAssessmentAttemptId());
+        d.setAssessmentQuestionId(m.getAssessmentQuestionId());
+        d.setAssessmentOptionId(m.getAssessmentOptionId());
+        d.setTextAnswer(m.getTextAnswer());
+        d.setMarksAwarded(m.getMarksAwarded());
+        d.setComment(m.getComment());
+        return d;
+    }
+
+    public com.unilms.backend.model.generated.VivaRecord toDto(
+        com.unilms.backend.model.VivaRecord m
+    ) {
+        var d = new com.unilms.backend.model.generated.VivaRecord();
+        d.setVivaRecordId(m.getVivaRecordId());
+        d.setAssessmentAttemptId(m.getAssessmentAttemptId());
+        d.setTeacherId(m.getTeacherId());
+        d.setStatus(com.unilms.backend.model.generated.VivaRecord.StatusEnum.fromValue(m.getStatus()));
+        d.setConductedAt(m.getConductedAt());
+        d.setMarksAwarded(m.getMarksAwarded());
+        d.setRoom(m.getRoom());
+        d.setComment(m.getComment());
+        return d;
+    }
+
+    public Grade toModel(GradeWrite w) {
+        var m = new Grade();
+        m.setMarksAwarded(w.getMarksAwarded());
+        m.setFeedback(w.getFeedback());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Grade toDto(Grade m) {
+        var d = new com.unilms.backend.model.generated.Grade();
+        d.setGradeId(m.getGradeId());
+        d.setSubmissionId(m.getSubmissionId());
+        d.setAssessmentAttemptId(m.getAssessmentAttemptId());
+        d.setGradedBy(m.getGradedBy());
+        d.setMarksAwarded(m.getMarksAwarded());
+        d.setFeedback(m.getFeedback());
+        d.setGradedAt(m.getGradedAt());
+        d.setPublishedAt(m.getPublishedAt());
+        d.setUpdatedBy(m.getUpdatedBy());
+        d.setUpdatedAt(m.getUpdatedAt());
+        return d;
+    }
 
     public Department toModel(DepartmentWrite w) {
         var m = new Department();

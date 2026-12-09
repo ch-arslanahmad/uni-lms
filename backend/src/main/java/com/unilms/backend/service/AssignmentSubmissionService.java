@@ -20,8 +20,8 @@ public class AssignmentSubmissionService {
         return assignmentSubmissionMapper.findByAssignmentId(assignmentId);
     }
 
-    public AssignmentSubmission getByAssignmentAndStudent(Long assignmentId, Long studentId) {
-        return assignmentSubmissionMapper.findByAssignmentAndStudent(assignmentId, studentId)
+    public AssignmentSubmission getByAssignmentIdAndStudentId(Long assignmentId, Long studentId) {
+        return assignmentSubmissionMapper.findByAssignmentIdAndStudentId(assignmentId, studentId)
             .orElseThrow(() ->
                 new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
@@ -41,7 +41,7 @@ public class AssignmentSubmissionService {
 
     public Long create(AssignmentSubmission submission) {
         if (submission.getStudentId() == null) {
-            submission.setStudentId(sectionAccessService.userId());
+            submission.setStudentId(sectionAccessService.getCurrentUserId());
         }
         assignmentSubmissionMapper.insert(submission);
         return submission.getSubmissionId();
@@ -49,9 +49,13 @@ public class AssignmentSubmissionService {
 
     public AssignmentSubmission update(Long submissionId, AssignmentSubmission submission) {
         var existing = getById(submissionId);
+        if (Boolean.TRUE.equals(existing.getIsLocked())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Submission is locked");
+        }
         submission.setSubmissionId(submissionId);
         submission.setAssignmentId(existing.getAssignmentId());
         submission.setStudentId(existing.getStudentId());
+        submission.setIsLocked(existing.getIsLocked());
         if (assignmentSubmissionMapper.update(submission) == 0) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
