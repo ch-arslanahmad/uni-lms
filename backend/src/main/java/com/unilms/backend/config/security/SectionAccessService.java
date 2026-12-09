@@ -25,7 +25,7 @@ public class SectionAccessService {
     private final CourseMaterialService courseMaterialService;
     private final CourseEventService courseEventService;
 
-    public Long userId() {
+    public Long getCurrentUserId() {
         var authentication =
             SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null) {
@@ -57,12 +57,24 @@ public class SectionAccessService {
             .contains(new SimpleGrantedAuthority("ROLE_ADMIN"));
     }
 
+    public boolean isTeacherRole() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities()
+            .contains(new SimpleGrantedAuthority("ROLE_TEACHER"));
+    }
+
+    public boolean isStudentRole() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null && authentication.getAuthorities()
+            .contains(new SimpleGrantedAuthority("ROLE_STUDENT"));
+    }
+
     /**
      * Sections the caller may see in a list: every section for an admin, and
      * only the sections the caller belongs to otherwise. Membership is a
      * teacher assignment or a student enrollment, so one id covers both.
      */
-    public List<Section> listReadable(
+    public List<Section> findReadableSections(
         Long semesterId,
         Long programId,
         Long subjectId
@@ -77,7 +89,7 @@ public class SectionAccessService {
                 null
             );
         }
-        Long current = userId();
+        Long current = getCurrentUserId();
         if (current == null) {
             return List.of();
         }
@@ -95,7 +107,7 @@ public class SectionAccessService {
         if (id == null) {
             return false;
         }
-        Long current = userId();
+        Long current = getCurrentUserId();
         return current != null && id.equals(current);
     }
 
@@ -113,7 +125,7 @@ public class SectionAccessService {
             return false;
         }
 
-        Long current = userId();
+        Long current = getCurrentUserId();
         if (sectionId == null || current == null) {
             return false;
         }
@@ -124,7 +136,7 @@ public class SectionAccessService {
     }
 
     public boolean isEnrolled(Long sectionId) {
-        Long current = userId();
+        Long current = getCurrentUserId();
         if (sectionId == null || current == null) {
             return false;
         }
