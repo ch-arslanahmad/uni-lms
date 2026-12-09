@@ -8,4 +8,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },
+  server: {
+    host: '0.0.0.0',
+    allowedHosts: true
+}
 })

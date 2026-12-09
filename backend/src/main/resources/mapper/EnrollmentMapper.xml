@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.unilms.backend.repository.EnrollmentMapper">
+
+    <!-- Maps the JOIN result of EnrollmentMapper.get() into Enrollment + nested objects. -->
+    <resultMap id="enrollmentResult" type="com.unilms.backend.model.Enrollment">
+        <id property="enrollmentId" column="enrollment_id"/>
+        <result property="enrolledAt" column="enrolled_at"/>
+        <result property="semesterNo" column="semester_no"/>
+        <!-- The join aliases the raw FKs; without these the flat ids stay null
+             and ownership checks read null instead of the real section/student. -->
+        <result property="sectionId" column="section_section_id"/>
+        <result property="studentId" column="student_user_id"/>
+
+        <association property="section" javaType="com.unilms.backend.model.Section">
+            <id property="sectionId" column="section_section_id"/>
+            <result property="sectionCode" column="section_code"/>
+            <result property="subjectId" column="subject_id"/>
+            <result property="semesterId" column="semester_id"/>
+            <result property="programId" column="program_id"/>
+            <result property="resultsPublishedAt" column="results_published_at"/>
+            <result property="publishedBy" column="published_by"/>
+        </association>
+
+        <association property="student" javaType="com.unilms.backend.model.UserAccount">
+            <id property="userId" column="student_user_id"/>
+            <result property="username" column="username"/>
+            <result property="email" column="email"/>
+            <result property="fullName" column="full_name"/>
+            <result property="globalRole" column="global_role"/>
+            <result property="departmentName" column="department_name"/>
+        </association>
+    </resultMap>
+
+</mapper>

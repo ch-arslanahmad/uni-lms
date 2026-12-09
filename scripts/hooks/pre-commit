@@ -1,25 +1,43 @@
 #!/usr/bin/env sh
 # pre-commit — uni-lms
 # Runs on every commit. Blocks if:
-#   1. A locked/submitted .notes file is staged.
-#   2. Frontend lint or type-check fails.
+#   1. Frontend lint or type-check fails (when frontend/ is staged).
+#   2. Backend fails to compile (when backend/ is staged).
 
 set -e
 
 frontendPath="frontend"
+backendPath="backend"
 
 #  Frontend checks
 staged_frontend=$(git diff --cached --name-only | grep '^frontend/' | grep -v '^frontend/dist/' || true)
 if [ -n "$staged_frontend" ]; then
   echo "  › Linting frontend…"
-  cd "$frontendPath"
-  npm run lint --silent
+  (cd "$frontendPath" && npm run lint --silent)
   echo "  › Type-checking frontend…"
-  npx tsc -b
-  cd ..
+  (cd "$frontendPath" && npx tsc -b)
   echo "  › Frontend lint & type-check passed"
 else
   echo "  ✓  no frontend changes to check"
+fi
+
+#  Backend checks
+staged_backend=$(git diff --cached --name-only | grep '^backend/' || true)
+if [ -n "$staged_backend" ]; then
+  if [ ! -x "$backendPath/mvnw" ]; then
+    echo "  ✖  pre-commit: $backendPath/mvnw is missing or not executable"
+    exit 1
+  fi
+  echo "  › Compiling backend…"
+  if ! (cd "$backendPath" && ./mvnw -q -DskipTests compile); then
+    echo ""
+    echo "  ERROR: backend does not compile. Commit aborted."
+    echo "  Fix the errors above, or bypass with: git commit --no-verify"
+    exit 1
+  fi
+  echo "  › Backend compile passed"
+else
+  echo "  ✓  no backend changes to check"
 fi
 
 echo "  ✔  pre-commit passed"

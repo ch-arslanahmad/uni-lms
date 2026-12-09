@@ -8,7 +8,7 @@ A university learning management system, where students, instructors and adminis
 - **Instructors** manage course offerings, create and grade assignments, and publish announcements.
 - **Administrators** maintain users, courses and enrollment, with validated data-entry forms behind every write.
 
-Data is stored in a PostgreSQL schema of 26 normalized tables (3NF) with constraints and triggers enforcing integrity; a Spring Boot API exposes it under role-based authorization, and a React single-page app is the only client. The frontend never talks to the database directly.
+The database and Spring Boot API cover 28 tables across the core academic, course content, class schedule, exam datesheet, assignment, assessment, and grading domains. The React single-page app is the only client; it never talks to PostgreSQL directly.
 
 ## Stack
 
@@ -32,6 +32,20 @@ Each directory has its own README with the rules code there must follow — read
 - [backend/README.md](backend/README.md), layering, security, atomic ops
 - [database/README.md](database/README.md), layout, schema/seed rules, tests
 
+## Status (8 Dec 2026)
+
+| Area | State |
+| --- | --- |
+| Frontend | Phase 1 complete. Role screens run on `src/mock/` with `localStorage`; Phase 2 HTTP wiring is pending. |
+| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts and grading operations are implemented. |
+| Database | `schema.sql` has 28 tables: 9 core, 5 course-content/schedule/datesheet, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
+| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for both coursework and assessment table sets pass. |
+| Deliverables still open | Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
+
+The exam datesheet is administered centrally: one midterm and one final per section, each with a date, time and room, and publication recorded on the rows themselves. A single semester-level flag could only say that a datesheet existed, not what it contained, and it would have to agree with a second source of truth. The semester, class code and weekday are derived through the section and exam date instead of stored again.
+
+Module 3 backend implementation and black-box proof are complete. Attempt grades are calculated from answers or project viva marks, and published grades prevent further answer-mark or viva changes.
+
 ## Setup
 
 After cloning, activate the Git hooks once:
@@ -44,4 +58,34 @@ This wires up pre-commit (lint + type-check), commit-msg (Conventional Commits),
 
 ## Commands
 
-To be added
+Frontend, from `frontend/`:
+
+```bash
+npm install
+npm run dev
+npm run lint
+npx tsc -b
+npm run build
+```
+
+Backend, from `backend/`:
+
+```bash
+./mvnw spring-boot:run
+./mvnw test
+```
+
+Full stack, from the repo root:
+
+```bash
+docker compose up --build
+```
+
+> [!note] It is to note that it is recommended to use Docker to run the application, as it will ensure that all dependencies are correctly installed and configured. However, if you prefer to run the application without Docker, you can follow the commands above for frontend and backend separately.
+
+The database can also be checked on a fresh PostgreSQL without the app:
+
+```bash
+psql -v ON_ERROR_STOP=1 -f database/schema.sql
+psql -v ON_ERROR_STOP=1 -f database/seed/seed.sql
+```
