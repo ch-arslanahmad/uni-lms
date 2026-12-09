@@ -13,7 +13,6 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface AnnouncementMapper {
-
     @Select(
         """
         SELECT announcement_id, section_id, title, body,
@@ -33,7 +32,9 @@ public interface AnnouncementMapper {
         WHERE announcement_id = #{announcementId}
         """
     )
-    Optional<Announcement> findById(@Param("announcementId") Long announcementId);
+    Optional<Announcement> findById(
+        @Param("announcementId") Long announcementId
+    );
 
     @Insert(
         """
@@ -46,7 +47,7 @@ public interface AnnouncementMapper {
         keyProperty = "announcementId",
         keyColumn = "announcement_id"
     )
-    int insertRow(Announcement announcement);
+    Long insertRow(Announcement announcement);
 
     default Long insert(Announcement announcement) {
         insertRow(announcement);
@@ -61,8 +62,10 @@ public interface AnnouncementMapper {
         WHERE announcement_id = #{announcementId}
         """
     )
-    int update(Announcement announcement);
+    Long update(Announcement announcement);
 
-    @Delete("DELETE FROM announcement WHERE announcement_id = #{announcementId}")
+    @Delete(
+        "DELETE FROM announcement WHERE announcement_id = #{announcementId}"
+    )
     int delete(@Param("announcementId") Long announcementId);
 }

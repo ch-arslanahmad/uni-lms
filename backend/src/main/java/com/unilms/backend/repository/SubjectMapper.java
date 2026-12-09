@@ -48,7 +48,7 @@ public interface SubjectMapper {
         keyProperty = "subjectId",
         keyColumn = "subject_id"
     )
-    int insertRow(Subject subject);
+    Long insertRow(Subject subject);
 
     default Long insert(Subject subject) {
         insertRow(subject);
@@ -65,7 +65,7 @@ public interface SubjectMapper {
         WHERE subject_id = #{subjectId}
         """
     )
-    int update(Subject subject);
+    Long update(Subject subject);
 
     @Delete("DELETE FROM subject WHERE subject_id = #{subjectId}")
     int delete(@Param("subjectId") Long subjectId);

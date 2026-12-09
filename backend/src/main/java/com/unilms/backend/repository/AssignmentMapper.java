@@ -13,20 +13,23 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface AssignmentMapper {
-
     String SELECT_COLUMNS = """
-        SELECT assignment_id, section_id, grading_weight_id, title, instructions,
-               max_marks, opens_at, deadline, published_at, created_by
-        FROM assignment
-        """;
+    SELECT assignment_id, section_id, grading_weight_id, title, instructions,
+           max_marks, opens_at, deadline, published_at, created_by
+    FROM assignment
+    """;
 
-    @Select(SELECT_COLUMNS + " WHERE section_id = #{sectionId} ORDER BY assignment_id")
+    @Select(
+        SELECT_COLUMNS +
+            " WHERE section_id = #{sectionId} ORDER BY assignment_id"
+    )
     List<Assignment> findBySectionId(@Param("sectionId") Long sectionId);
 
     @Select(SELECT_COLUMNS + " WHERE assignment_id = #{assignmentId}")
     Optional<Assignment> findById(@Param("assignmentId") Long assignmentId);
 
-    @Insert("""
+    @Insert(
+        """
         INSERT INTO assignment (
             section_id, grading_weight_id, title, instructions, max_marks,
             opens_at, deadline, created_by
@@ -35,16 +38,22 @@ public interface AssignmentMapper {
             #{sectionId}, #{gradingWeightId}, #{title}, #{instructions}, #{maxMarks},
             #{opensAt}, #{deadline}, #{createdBy}
         )
-        """)
-    @Options(useGeneratedKeys = true, keyProperty = "assignmentId", keyColumn = "assignment_id")
-    int insertRow(Assignment assignment);
+        """
+    )
+    @Options(
+        useGeneratedKeys = true,
+        keyProperty = "assignmentId",
+        keyColumn = "assignment_id"
+    )
+    Long insertRow(Assignment assignment);
 
     default Long insert(Assignment assignment) {
         insertRow(assignment);
         return assignment.getAssignmentId();
     }
 
-    @Update("""
+    @Update(
+        """
         UPDATE assignment
         SET grading_weight_id = #{gradingWeightId},
             title = #{title},
@@ -53,8 +62,9 @@ public interface AssignmentMapper {
             opens_at = #{opensAt},
             deadline = #{deadline}
         WHERE assignment_id = #{assignmentId}
-        """)
-    int update(Assignment assignment);
+        """
+    )
+    Long update(Assignment assignment);
 
     @Delete("DELETE FROM assignment WHERE assignment_id = #{assignmentId}")
     int delete(@Param("assignmentId") Long assignmentId);

@@ -40,7 +40,7 @@ public interface ProgramMapper {
         keyProperty = "programId",
         keyColumn = "program_id"
     )
-    int insertRow(Program program);
+    Long insertRow(Program program);
 
     default Long insert(Program program) {
         insertRow(program);
@@ -59,7 +59,7 @@ public interface ProgramMapper {
         WHERE program_id = #{programId}
         """
     )
-    int update(Program program);
+    Long update(Program program);
 
     @Delete("DELETE FROM program WHERE program_id = #{programId}")
     int delete(@Param("programId") Long programId);

@@ -13,7 +13,6 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TimetableSlotMapper {
-
     @Select(
         """
         <script>
@@ -76,7 +75,7 @@ public interface TimetableSlotMapper {
         keyProperty = "slotId",
         keyColumn = "class_schedule_id"
     )
-    int insertRow(TimetableSlot slot);
+    Long insertRow(TimetableSlot slot);
 
     default Long insert(TimetableSlot slot) {
         insertRow(slot);
@@ -97,7 +96,7 @@ public interface TimetableSlotMapper {
         WHERE class_schedule_id = #{slotId}
         """
     )
-    int update(TimetableSlot slot);
+    Long update(TimetableSlot slot);
 
     @Delete("DELETE FROM class_schedule WHERE class_schedule_id = #{slotId}")
     int delete(@Param("slotId") Long slotId);

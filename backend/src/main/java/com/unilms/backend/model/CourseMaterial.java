@@ -21,7 +21,7 @@ public class CourseMaterial {
 
     private String externalUrl; // required for links, validated by the DB
 
-    private Integer fileId; // nullable until Module 4 adds stored_file
+    private Long fileId; // nullable until Module 4 adds stored_file
 
     private Long uploadedBy; // set from the authenticated caller
 

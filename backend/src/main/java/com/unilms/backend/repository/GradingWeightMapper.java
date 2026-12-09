@@ -11,7 +11,6 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface GradingWeightMapper {
-
     @Select(
         """
         SELECT grading_weight_id, section_id, category_name, weight_percent
@@ -55,7 +54,7 @@ public interface GradingWeightMapper {
         ON CONFLICT (section_id, category_name) DO NOTHING
         """
     )
-    int insertDefaults(@Param("sectionId") Long sectionId);
+    Long insertDefaults(@Param("sectionId") Long sectionId);
 
     @Insert(
         """

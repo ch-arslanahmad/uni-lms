@@ -13,7 +13,6 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface CourseEventMapper {
-
     @Select(
         """
         SELECT calendar_event_id AS event_id, section_id, title,
@@ -50,7 +49,7 @@ public interface CourseEventMapper {
         keyProperty = "eventId",
         keyColumn = "calendar_event_id"
     )
-    int insertRow(CourseEvent event);
+    Long insertRow(CourseEvent event);
 
     default Long insert(CourseEvent event) {
         insertRow(event);
@@ -67,7 +66,7 @@ public interface CourseEventMapper {
         WHERE calendar_event_id = #{eventId}
         """
     )
-    int update(CourseEvent event);
+    Long update(CourseEvent event);
 
     @Delete("DELETE FROM calendar_event WHERE calendar_event_id = #{eventId}")
     int delete(@Param("eventId") Long eventId);

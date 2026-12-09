@@ -13,52 +13,66 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface DeadlineExtensionMapper {
-
     String SELECT_COLUMNS = """
-        SELECT deadline_extension_id, assignment_id, student_id, extended_until,
-               approved_by, approved_at, reason
-        FROM deadline_extension
-        """;
+    SELECT deadline_extension_id, assignment_id, student_id, extended_until,
+           approved_by, approved_at, reason
+    FROM deadline_extension
+    """;
 
     @Select(SELECT_COLUMNS + " WHERE assignment_id = #{assignmentId}")
-    List<DeadlineExtension> findByAssignmentId(@Param("assignmentId") Long assignmentId);
+    List<DeadlineExtension> findByAssignmentId(
+        @Param("assignmentId") Long assignmentId
+    );
 
-    @Select(SELECT_COLUMNS + " WHERE assignment_id = #{assignmentId} AND student_id = #{studentId}")
-    Optional<DeadlineExtension> findByAssignmentAndStudent(
+    @Select(
+        SELECT_COLUMNS +
+            " WHERE assignment_id = #{assignmentId} AND student_id = #{studentId}"
+    )
+    Optional<DeadlineExtension> findByAssignmentIdAndStudentId(
         @Param("assignmentId") Long assignmentId,
         @Param("studentId") Long studentId
     );
 
-    @Select(SELECT_COLUMNS + " WHERE deadline_extension_id = #{deadlineExtensionId}")
-    Optional<DeadlineExtension> findById(@Param("deadlineExtensionId") Long deadlineExtensionId);
+    @Select(
+        SELECT_COLUMNS + " WHERE deadline_extension_id = #{deadlineExtensionId}"
+    )
+    Optional<DeadlineExtension> findById(
+        @Param("deadlineExtensionId") Long deadlineExtensionId
+    );
 
-    @Insert("""
+    @Insert(
+        """
         INSERT INTO deadline_extension (
             assignment_id, student_id, extended_until, approved_by, approved_at, reason
         )
         VALUES (
             #{assignmentId}, #{studentId}, #{extendedUntil}, #{approvedBy}, #{approvedAt}, #{reason}
         )
-        """)
+        """
+    )
     @Options(
         useGeneratedKeys = true,
         keyProperty = "deadlineExtensionId",
         keyColumn = "deadline_extension_id"
     )
-    int insertRow(DeadlineExtension extension);
+    Long insertRow(DeadlineExtension extension);
 
     default Long insert(DeadlineExtension extension) {
         insertRow(extension);
         return extension.getDeadlineExtensionId();
     }
 
-    @Update("""
+    @Update(
+        """
         UPDATE deadline_extension
         SET extended_until = #{extendedUntil}, reason = #{reason}
         WHERE deadline_extension_id = #{deadlineExtensionId}
-        """)
-    int update(DeadlineExtension extension);
+        """
+    )
+    Long update(DeadlineExtension extension);
 
-    @Delete("DELETE FROM deadline_extension WHERE deadline_extension_id = #{deadlineExtensionId}")
+    @Delete(
+        "DELETE FROM deadline_extension WHERE deadline_extension_id = #{deadlineExtensionId}"
+    )
     int delete(@Param("deadlineExtensionId") Long deadlineExtensionId);
 }

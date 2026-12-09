@@ -51,7 +51,7 @@ public interface SemesterMapper {
         keyProperty = "semesterId",
         keyColumn = "semester_id"
     )
-    int insertRow(Semester semester);
+    Long insertRow(Semester semester);
 
     default Long insert(Semester semester) {
         insertRow(semester);
@@ -68,7 +68,7 @@ public interface SemesterMapper {
         WHERE semester_id = #{semesterId}
         """
     )
-    int update(Semester semester);
+    Long update(Semester semester);
 
     @Delete("DELETE FROM semester WHERE semester_id = #{semesterId}")
     int delete(@Param("semesterId") Long semesterId);

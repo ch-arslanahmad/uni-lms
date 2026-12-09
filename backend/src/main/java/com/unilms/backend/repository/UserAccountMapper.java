@@ -53,7 +53,7 @@ public interface UserAccountMapper {
         keyProperty = "userId",
         keyColumn = "user_id"
     )
-    int insertRow(UserAccount userAccount);
+    Long insertRow(UserAccount userAccount);
 
     default Long insert(UserAccount userAccount) {
         insertRow(userAccount);
@@ -72,7 +72,7 @@ public interface UserAccountMapper {
         WHERE user_id = #{userId}
         """
     )
-    int update(UserAccount userAccount);
+    Long update(UserAccount userAccount);
 
     @Update(
         "UPDATE user_account SET disabled = #{disabled} WHERE user_id = #{userId}"

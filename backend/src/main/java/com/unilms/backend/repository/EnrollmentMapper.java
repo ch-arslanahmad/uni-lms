@@ -152,8 +152,12 @@ public interface EnrollmentMapper {
             VALUES (#{sectionId}, #{studentId}, #{enrolledAt})
         """
     )
-    @Options(useGeneratedKeys = true, keyProperty = "enrollmentId", keyColumn = "enrollment_id")
-    int insertRow(Enrollment enrollment);
+    @Options(
+        useGeneratedKeys = true,
+        keyProperty = "enrollmentId",
+        keyColumn = "enrollment_id"
+    )
+    Long insertRow(Enrollment enrollment);
 
     default Long insert(Enrollment enrollment) {
         insertRow(enrollment);

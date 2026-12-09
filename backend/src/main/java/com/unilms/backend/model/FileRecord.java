@@ -12,6 +12,8 @@ public class FileRecord {
 
     private Long submissionId; // exactly one parent is enforced by the schema
 
+    private Long assessmentAttemptId; // exactly one parent is enforced by the schema
+
     private Long assessmentAnswerId; // exactly one parent is enforced by the schema
 
     private Long assessmentId; // exactly one parent is enforced by the schema

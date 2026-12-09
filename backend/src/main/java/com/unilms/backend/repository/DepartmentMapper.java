@@ -52,7 +52,7 @@ public interface DepartmentMapper {
         keyProperty = "departmentId",
         keyColumn = "department_id"
     )
-    int insertRow(Department department);
+    Long insertRow(Department department);
 
     default Long insert(Department department) {
         insertRow(department);
@@ -67,7 +67,7 @@ public interface DepartmentMapper {
         WHERE department_id = #{departmentId}
         """
     )
-    int update(Department department);
+    Long update(Department department);
 
     @Delete("DELETE FROM departments WHERE department_id = #{departmentId}")
     int delete(@Param("departmentId") Long departmentId);

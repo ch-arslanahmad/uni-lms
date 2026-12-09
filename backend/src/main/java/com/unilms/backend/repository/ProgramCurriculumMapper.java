@@ -50,7 +50,7 @@ public interface ProgramCurriculumMapper {
         keyProperty = "programCurriculumId",
         keyColumn = "program_curriculum_id"
     )
-    int insertRow(ProgramCurriculum programCurriculum);
+    Long insertRow(ProgramCurriculum programCurriculum);
 
     default Long insert(ProgramCurriculum programCurriculum) {
         insertRow(programCurriculum);

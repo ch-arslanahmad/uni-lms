@@ -76,7 +76,7 @@ public interface SectionMapper {
         keyProperty = "sectionId",
         keyColumn = "section_id"
     )
-    int insertRow(Section section);
+    Long insertRow(Section section);
 
     default Long insert(Section section) {
         insertRow(section);
@@ -93,7 +93,7 @@ public interface SectionMapper {
         WHERE section_id = #{sectionId}
         """
     )
-    int update(Section section);
+    Long update(Section section);
 
     @Delete("DELETE FROM section WHERE section_id = #{sectionId}")
     int delete(@Param("sectionId") Long sectionId);

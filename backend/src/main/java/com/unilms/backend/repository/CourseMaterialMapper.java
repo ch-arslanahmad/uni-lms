@@ -12,22 +12,25 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface CourseMaterialMapper {
-
     String SELECT_COLUMNS = """
-        learning_material_id AS material_id, section_id, title AS name,
-        CASE WHEN link_url IS NULL THEN 'file' ELSE 'link' END AS material_type,
-        link_url AS external_url, NULL::integer AS file_id,
-        posted_by AS uploaded_by, posted_at AS created_at
-        """;
+    learning_material_id AS material_id, section_id, title AS name,
+    CASE WHEN link_url IS NULL THEN 'file' ELSE 'link' END AS material_type,
+    link_url AS external_url, NULL::integer AS file_id,
+    posted_by AS uploaded_by, posted_at AS created_at
+    """;
 
     @Select(
-        "SELECT " + SELECT_COLUMNS + " FROM learning_material WHERE section_id = #{sectionId} " +
-        "ORDER BY posted_at DESC, learning_material_id DESC"
+        "SELECT " +
+            SELECT_COLUMNS +
+            " FROM learning_material WHERE section_id = #{sectionId} " +
+            "ORDER BY posted_at DESC, learning_material_id DESC"
     )
     List<CourseMaterial> findBySectionId(@Param("sectionId") Long sectionId);
 
     @Select(
-        "SELECT " + SELECT_COLUMNS + " FROM learning_material WHERE learning_material_id = #{materialId}"
+        "SELECT " +
+            SELECT_COLUMNS +
+            " FROM learning_material WHERE learning_material_id = #{materialId}"
     )
     Optional<CourseMaterial> findById(@Param("materialId") Long materialId);
 
@@ -46,13 +49,15 @@ public interface CourseMaterialMapper {
         keyProperty = "materialId",
         keyColumn = "learning_material_id"
     )
-    int insertRow(CourseMaterial material);
+    Long insertRow(CourseMaterial material);
 
     default Long insert(CourseMaterial material) {
         insertRow(material);
         return material.getMaterialId();
     }
 
-    @Delete("DELETE FROM learning_material WHERE learning_material_id = #{materialId}")
+    @Delete(
+        "DELETE FROM learning_material WHERE learning_material_id = #{materialId}"
+    )
     int delete(@Param("materialId") Long materialId);
 }
