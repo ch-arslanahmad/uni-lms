@@ -28,7 +28,7 @@ public class SectionsDelegate implements SectionsApiDelegate {
     ) {
         return ResponseEntity.ok(
             sectionAccessService
-                .listReadable(semesterId, programId, subjectId)
+                .findReadableSections(semesterId, programId, subjectId)
                 .stream()
                 .map(dtoMapper::toDto)
                 .toList()

@@ -93,7 +93,7 @@ public class DatesheetDelegate implements DatesheetApiDelegate {
     ) {
         return ResponseEntity.ok(
             examDatesheetService
-                .publish(semesterId, sectionAccessService.userId())
+                .publish(semesterId, sectionAccessService.getCurrentUserId())
                 .stream()
                 .map(dtoMapper::toDto)
                 .toList()

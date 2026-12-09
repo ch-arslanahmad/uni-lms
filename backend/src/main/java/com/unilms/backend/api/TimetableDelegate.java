@@ -27,7 +27,7 @@ public class TimetableDelegate implements TimetableApiDelegate {
         Long semesterId,
         Long sectionId
     ) {
-        Long memberId = sectionAccessService.isAdmin() ? null : sectionAccessService.userId();
+        Long memberId = sectionAccessService.isAdmin() ? null : sectionAccessService.getCurrentUserId();
         return ResponseEntity.ok(
             timetableSlotService
                 .find(programId, semesterId, sectionId, memberId)
@@ -43,7 +43,7 @@ public class TimetableDelegate implements TimetableApiDelegate {
         TimetableSlotWrite timetableSlotWrite
     ) {
         var model = dtoMapper.toModel(timetableSlotWrite);
-        model.setCreatedBy(sectionAccessService.userId());
+        model.setCreatedBy(sectionAccessService.getCurrentUserId());
         Long createdId = timetableSlotService.create(model);
         return ResponseEntity.status(HttpStatus.CREATED).body(dtoMapper.toDto(timetableSlotService.getById(createdId)));
     }
