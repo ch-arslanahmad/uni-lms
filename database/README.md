@@ -21,6 +21,8 @@ This directory holds the nine academic tables, five proposal-aligned course-cont
 
 A `section` row is one course offered to one class group in one term. The class group (for example BSIET-1K-J) is identified by `(program_id, semester_id, section_code)` and has no row of its own, so `section_code` repeats once per subject. `enrollment` and `teacher_section` attach to a section row, which means the course and the class group it is taught to, not the class group alone.
 
+The unique key on `section` therefore includes `program_id`, although the submitted proposal lists `(semester_id, subject_id, section_code)`. Without `program_id`, two programs offering the same subject with the same class-group label in one term would collide, and the second row could not be created. The ERD records this deviation from the proposal and its reason.
+
 ## Rules
 
 - The schema must run on a fresh PostgreSQL database with `schema.sql` then `seed/seed.sql`, nothing else.
