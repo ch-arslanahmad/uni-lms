@@ -769,4 +769,40 @@ JOIN section sec
 JOIN teacher_section ts
     ON ts.section_id = sec.section_id;
 
+-- ---------------------------------------------------------------------------
+-- question (60): one per section, asked by an enrolled student
+-- ---------------------------------------------------------------------------
+INSERT INTO question (
+    section_id, student_id, title, body, status, visibility, created_at, resolved_at
+)
+SELECT
+    sec.section_id,
+    e.student_id,
+    'Question ' || i || ' for ' || sec.section_code,
+    'Question body ' || i || ': please clarify the course material.',
+    CASE WHEN i % 2 = 0 THEN 'resolved' ELSE 'open' END,
+    CASE WHEN i % 3 = 0 THEN 'private' ELSE 'public' END,
+    TIMESTAMPTZ '2025-09-10 08:00:00+00' + (i || ' days')::interval,
+    CASE WHEN i % 2 = 0
+        THEN TIMESTAMPTZ '2025-09-10 08:00:00+00' + (i || ' days')::interval + INTERVAL '2 days'
+    END
+FROM generate_series(1, 60) AS i
+JOIN section sec
+    ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')
+JOIN enrollment e
+    ON e.section_id = sec.section_id;
+
+-- ---------------------------------------------------------------------------
+-- question_reply (60): the section's teacher answers each question once
+-- ---------------------------------------------------------------------------
+INSERT INTO question_reply (question_id, author_id, body, created_at)
+SELECT
+    q.question_id,
+    ts.teacher_id,
+    'Teacher reply to question ' || q.question_id,
+    q.created_at + INTERVAL '1 day'
+FROM question q
+JOIN teacher_section ts
+    ON ts.section_id = q.section_id;
+
 COMMIT;

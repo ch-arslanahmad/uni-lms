@@ -517,3 +517,38 @@ CREATE TABLE IF NOT EXISTS file_record (
     UNIQUE (submission_id),
     UNIQUE (assessment_answer_id)
 );
+
+-- Student-teacher Q&A: a student asks in one section, optionally about an
+-- assignment or an assessment; the section's teacher writes the one reply.
+
+CREATE TABLE IF NOT EXISTS question (
+    question_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    section_id INTEGER NOT NULL REFERENCES section (section_id),
+    assignment_id INTEGER REFERENCES assignment (assignment_id),
+    assessment_id INTEGER REFERENCES assessment (assessment_id),
+    student_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+    visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private')),
+    created_at TIMESTAMPTZ NOT NULL,
+    resolved_at TIMESTAMPTZ,
+    CONSTRAINT question_title_not_blank CHECK (title ~ '\S'),
+    CONSTRAINT question_body_not_blank CHECK (body ~ '\S'),
+    -- a question is about at most one linked item, never both
+    CONSTRAINT question_at_most_one_link CHECK (num_nonnulls(assignment_id, assessment_id) <= 1),
+    -- resolving stamps the time; an open question has none
+    CONSTRAINT question_resolved_consistency CHECK ((status = 'resolved') = (resolved_at IS NOT NULL))
+);
+
+-- The teacher's single answer to a question. UNIQUE (question_id) is the
+-- one-reply-per-question rule, so a second reply is a 409, not a second row.
+CREATE TABLE IF NOT EXISTS question_reply (
+    question_reply_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    question_id INTEGER NOT NULL REFERENCES question (question_id),
+    author_id INTEGER NOT NULL REFERENCES user_account (user_id),
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT question_reply_body_not_blank CHECK (body ~ '\S'),
+    UNIQUE (question_id)
+);
