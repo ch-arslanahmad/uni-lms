@@ -773,19 +773,15 @@ JOIN teacher_section ts
 -- question (60): one per section, asked by an enrolled student
 -- ---------------------------------------------------------------------------
 INSERT INTO question (
-    section_id, student_id, title, body, status, visibility, created_at, resolved_at
+    section_id, student_id, title, body, visibility, created_at
 )
 SELECT
     sec.section_id,
     e.student_id,
     'Question ' || i || ' for ' || sec.section_code,
     'Question body ' || i || ': please clarify the course material.',
-    CASE WHEN i % 2 = 0 THEN 'resolved' ELSE 'open' END,
     CASE WHEN i % 3 = 0 THEN 'private' ELSE 'public' END,
-    TIMESTAMPTZ '2025-09-10 08:00:00+00' + (i || ' days')::interval,
-    CASE WHEN i % 2 = 0
-        THEN TIMESTAMPTZ '2025-09-10 08:00:00+00' + (i || ' days')::interval + INTERVAL '2 days'
-    END
+    TIMESTAMPTZ '2025-09-10 08:00:00+00' + (i || ' days')::interval
 FROM generate_series(1, 60) AS i
 JOIN section sec
     ON sec.section_code = 'SEC' || lpad(i::text, 3, '0')

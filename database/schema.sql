@@ -520,6 +520,7 @@ CREATE TABLE IF NOT EXISTS file_record (
 
 -- Student-teacher Q&A: a student asks in one section, optionally about an
 -- assignment or an assessment; the section's teacher writes the one reply.
+-- A question is resolved exactly when that reply exists.
 
 CREATE TABLE IF NOT EXISTS question (
     question_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -529,16 +530,12 @@ CREATE TABLE IF NOT EXISTS question (
     student_id INTEGER NOT NULL REFERENCES user_account (user_id),
     title TEXT NOT NULL,
     body TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
     visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private')),
     created_at TIMESTAMPTZ NOT NULL,
-    resolved_at TIMESTAMPTZ,
     CONSTRAINT question_title_not_blank CHECK (title ~ '\S'),
     CONSTRAINT question_body_not_blank CHECK (body ~ '\S'),
     -- a question is about at most one linked item, never both
-    CONSTRAINT question_at_most_one_link CHECK (num_nonnulls(assignment_id, assessment_id) <= 1),
-    -- resolving stamps the time; an open question has none
-    CONSTRAINT question_resolved_consistency CHECK ((status = 'resolved') = (resolved_at IS NOT NULL))
+    CONSTRAINT question_at_most_one_link CHECK (num_nonnulls(assignment_id, assessment_id) <= 1)
 );
 
 -- The teacher's single answer to a question. UNIQUE (question_id) is the
