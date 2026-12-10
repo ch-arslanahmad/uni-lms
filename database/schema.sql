@@ -738,3 +738,36 @@ FROM report_course_result r
 WHERE r.final
   AND r.results_published_at IS NOT NULL
 GROUP BY r.student_id, r.semester_id;
+
+-- One row per student: the credit-weighted average across all published final courses.
+CREATE OR REPLACE VIEW report_student_cgpa AS
+SELECT r.student_id,
+    SUM(r.credit_hours) AS total_credits,
+    SUM(r.grade_points * r.credit_hours) AS total_quality_points,
+    ROUND(
+        SUM(r.grade_points * r.credit_hours) / SUM(r.credit_hours),
+        2
+    ) AS cgpa
+FROM report_course_result r
+WHERE r.final
+  AND r.results_published_at IS NOT NULL
+GROUP BY r.student_id; -- this gives the cumulative GPA for each student across all semesters with published results.
+
+CREATE OR REPLACE VIEW report_enrollment_summary AS
+SELECT s.section_id,
+    s.section_code,
+    s.semester_id,
+    s.subject_id,
+    s.program_id,
+
+    -- so does not repeat a student/teacher who is enrolled in multiple sections of the same course
+    COUNT(DISTINCT(e.student_id)) AS enrolled_students,
+    COUNT(DISTINCT(ts.teacher_id)) AS assigned_teachers
+FROM section s
+LEFT JOIN enrollment e
+    -- count is zero for a section with no students
+    ON e.section_id = s.section_id
+LEFT JOIN teacher_section ts
+    -- count is zero for a section with no teachers
+    ON ts.section_id = s.section_id
+GROUP BY s.section_id, s.section_code, s.semester_id, s.subject_id, s.program_id;

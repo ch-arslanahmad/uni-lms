@@ -45,6 +45,14 @@ The unique key on `section` therefore includes `program_id`, although the submit
 - A missed viva is recorded as `status = 'absent'`, with `conducted_at IS NULL` and `marks_awarded = 0`. That row permits publication and contributes zero marks; no row at all leaves the grade unpublished.
 - The requirement is enforced in the backend service layer, not by a database constraint: the schema permits an attempt or submission with no viva row.
 
+## Report calculations
+
+- A **grade point** comes from the course percentage alone: 85 and above is 4.00, 80–85 is 3.75, down to 0 below 50. Credit hours play no part in it.
+- A **quality point**, called a *weighted grade point* in `ch-arslanahmad/OOP-StudentResultSystem`, is `grade point × credit hours` for one course. That project stores it in `endpoints` and the running total in `totalendpoints`. This is where credit hours first enter: a 4-credit A contributes 16.00, a 2-credit A contributes 8.00.
+- SGPA is `SUM(quality points) / SUM(credit hours)` for one semester; CGPA is the same quotient across all semesters. Credit hours are the divisor, not an addend, because they were already multiplied into the numerator.
+- A failed course keeps its credit hours in the denominator with 0.00 grade points, so an F lowers the average instead of disappearing from it.
+- `report_course_result` carries `course_percent` and `grade_points` per course. `report_semester_gpa` and `report_student_cgpa` carry `total_credits` and `total_quality_points` (`SUM(grade_points * credit_hours)`), with `semester_gpa` and `cgpa` as the rounded quotients.
+
 ## Class schedule overlap rules
 
 `class_schedule` is a recurring weekly slot with a teacher and an effective date

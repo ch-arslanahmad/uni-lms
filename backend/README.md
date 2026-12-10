@@ -25,6 +25,7 @@ Spring Boot API between the React app and PostgreSQL.
 - No SQL in controllers. Controllers → services → repositories.
 - Business rules that need session context live here; everything that must never be false lives in `../database/`.
 - The frontend never connects to PostgreSQL directly.
+- Report figures (grade points, quality points, SGPA, CGPA) are defined in `../database/README.md`.
 
 ## Assessment grading design
 
