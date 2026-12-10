@@ -554,3 +554,187 @@ CREATE TABLE IF NOT EXISTS question_reply (
     CONSTRAINT question_reply_body_not_blank CHECK (body ~ '\S'),
     UNIQUE (question_id)
 );
+
+-- Reports, transcript and CGPA
+
+-- The fixed grade scale is mapped in report_course_result below.
+
+-- One row per student, section and category.
+-- Assignment grades live on submissions;
+-- assessment grades live on attempts.
+-- UNION ALL gives both the same shape before averaging each item's percentage.
+-- Missing marks count as zero, matching the course-result rule.
+CREATE OR REPLACE VIEW report_category_score AS
+SELECT
+    item.student_id,
+    item.section_id,
+    item.semester_id,
+    item.category_name,
+    COUNT(*) AS items_total,
+    -- round the category percentage to two decimal places, using COALESCE to treat NULL as 0
+    ROUND(
+        100 * COALESCE(SUM(item.marks_awarded / item.max_marks), 0) / COUNT(*),
+        2
+    ) AS category_percent
+-- derived table: every enrolled student paired with each assignment and assessment, marks attached through submission/attempt and grade
+FROM (
+    -- get all assignments with their marks and max_marks
+    SELECT
+        e.student_id,
+        sec.section_id,
+        sec.semester_id,
+        gw.category_name,
+        a.max_marks,
+        g.marks_awarded
+    FROM enrollment e
+    JOIN section sec
+        ON sec.section_id = e.section_id
+    JOIN assignment a
+        ON a.section_id = sec.section_id
+    JOIN grading_weight gw
+        ON gw.grading_weight_id = a.grading_weight_id
+    LEFT JOIN assignment_submission subs -- keeps the row when nothing was submitted, so NULL marks score zero
+        ON subs.assignment_id = a.assignment_id
+       AND subs.student_id = e.student_id
+    LEFT JOIN grade g
+        ON g.submission_id = subs.submission_id
+    UNION ALL
+
+    -- get all assessments with their marks and max_marks
+    SELECT
+        e.student_id,
+        sec.section_id,
+        sec.semester_id,
+        gw.category_name,
+        a.max_marks,
+        g.marks_awarded
+    FROM enrollment e
+    JOIN section sec
+        ON sec.section_id = e.section_id
+    JOIN assessment a
+        ON a.section_id = sec.section_id
+    JOIN grading_weight gw
+        ON gw.grading_weight_id = a.grading_weight_id
+    LEFT JOIN assessment_attempt att
+        ON att.assessment_id = a.assessment_id
+       AND att.student_id = e.student_id
+    LEFT JOIN grade g
+        ON g.assessment_attempt_id = att.assessment_attempt_id
+) item
+-- this groups by student, section, semester and category to calculate the average percentage for each category
+-- this makes the COUNT(*) give the total number of items in that category for that student and section
+GROUP BY item.student_id, item.section_id, item.semester_id, item.category_name;
+
+COMMENT ON VIEW report_category_score IS
+    'Per-student category percentage. Assignment and assessment grades are combined; missing grades contribute zero.';
+
+-- One row per enrolled student and course offering.
+-- Weighted categories produce the course percentage; the fixed proposal scale maps it to a letter and points.
+-- A course is ready when both required paper exams have submitted, graded work.
+--
+--
+CREATE OR REPLACE VIEW report_course_result AS
+SELECT
+    w.student_id,
+    w.section_id,
+    w.semester_id,
+    w.credit_hours,
+    w.course_percent,
+    w.final,
+    w.results_published_at,
+    CASE
+        WHEN w.course_percent >= 85 THEN 'A'
+        WHEN w.course_percent >= 80 THEN 'A-'
+        WHEN w.course_percent >= 75 THEN 'B+'
+        WHEN w.course_percent >= 70 THEN 'B'
+        WHEN w.course_percent >= 65 THEN 'C+'
+        WHEN w.course_percent >= 60 THEN 'C'
+        WHEN w.course_percent >= 55 THEN 'D+'
+        WHEN w.course_percent >= 50 THEN 'D'
+        ELSE 'F'
+    END AS grade_letter,
+    CASE
+        WHEN w.course_percent >= 85 THEN 4.00
+        WHEN w.course_percent >= 80 THEN 3.75
+        WHEN w.course_percent >= 75 THEN 3.50
+        WHEN w.course_percent >= 70 THEN 3.00
+        WHEN w.course_percent >= 65 THEN 2.50
+        WHEN w.course_percent >= 60 THEN 2.00
+        WHEN w.course_percent >= 55 THEN 1.50
+        WHEN w.course_percent >= 50 THEN 1.00
+        ELSE 0.00
+    END::NUMERIC(3, 2) AS grade_points
+FROM (
+    SELECT
+        e.student_id,
+        sec.section_id,
+        sec.semester_id,
+        sub.credit_hours,
+        sec.results_published_at,
+        ROUND(COALESCE(SUM(cs.category_percent * gw.weight_percent / 100), 0), 2) AS course_percent,
+        (
+        -- a midterm and final are required for a course to be ready;
+        -- the section may have no mid/final, in which case the course is not ready
+            EXISTS (
+                SELECT 1
+                FROM assessment a
+                JOIN assessment_attempt att
+                    ON att.assessment_id = a.assessment_id
+                   AND att.student_id = e.student_id
+                JOIN grade g
+                    ON g.assessment_attempt_id = att.assessment_attempt_id
+                WHERE a.section_id = sec.section_id
+                  AND a.kind = 'midterm'
+                  AND att.submitted_at IS NOT NULL
+            )
+            -- check for final
+            AND EXISTS (
+                SELECT 1
+                FROM assessment a
+                JOIN assessment_attempt att
+                    ON att.assessment_id = a.assessment_id
+                   AND att.student_id = e.student_id
+                JOIN grade g
+                    ON g.assessment_attempt_id = att.assessment_attempt_id
+                WHERE a.section_id = sec.section_id
+                  AND a.kind = 'final'
+                  AND att.submitted_at IS NOT NULL
+            )
+        ) AS final
+    FROM enrollment e
+    JOIN section sec
+        ON sec.section_id = e.section_id
+    JOIN subject sub
+        ON sub.subject_id = sec.subject_id
+    JOIN grading_weight gw
+        ON gw.section_id = sec.section_id
+    LEFT JOIN report_category_score cs
+        ON cs.section_id = sec.section_id
+       AND cs.category_name = gw.category_name
+       AND cs.student_id = e.student_id
+    GROUP BY e.student_id, sec.section_id, sec.semester_id, sub.credit_hours, sec.results_published_at
+) w;
+
+COMMENT ON VIEW report_course_result IS
+    'One student-course result: category-weighted percentage, proposal grade, and readiness requiring submitted, graded midterm and final work.';
+COMMENT ON COLUMN report_course_result.results_published_at IS
+    'Section-level results publication stamp. Null until the section publishes.';
+
+
+
+-- Get semester GPA for each student.
+-- The semester GPA is the weighted average of the grade points for all courses taken in that semester, weighted by credit hours. Only courses with published results are included in the calculation.
+
+CREATE OR REPLACE VIEW report_semester_gpa AS
+SELECT r.student_id,
+    r.semester_id,
+    SUM(r.credit_hours) AS total_credits,
+    SUM(r.grade_points * r.credit_hours) AS total_quality_points,
+    ROUND(
+        SUM(r.grade_points * r.credit_hours) / SUM(r.credit_hours),
+        2
+    ) AS semester_gpa
+FROM report_course_result r
+WHERE r.final
+  AND r.results_published_at IS NOT NULL
+GROUP BY r.student_id, r.semester_id;
