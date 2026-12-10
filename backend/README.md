@@ -13,11 +13,11 @@ Spring Boot API between the React app and PostgreSQL.
 ## Current state
 
 - Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
-- 119 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading and student-teacher Q&A.
-- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 103 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
+- 118 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading and student-teacher Q&A.
+- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 102 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
 - The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
-- Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply.
+- Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply; a question is resolved exactly when that reply exists.
 
 ## Rules
 
@@ -99,7 +99,7 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 | announcements, learning materials, calendar events             | admin, assigned teacher, or enrolled student                                                               | assigned teacher for its section |
 | class schedules                                                | admin, assigned teacher, or enrolled student                                                               | admin only                  |
 | exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
-| questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies or resolves |
+| questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 
