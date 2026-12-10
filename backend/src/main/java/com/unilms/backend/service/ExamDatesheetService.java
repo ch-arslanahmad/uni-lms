@@ -2,8 +2,11 @@ package com.unilms.backend.service;
 
 import com.unilms.backend.model.ExamDatesheet;
 import com.unilms.backend.repository.ExamDatesheetMapper;
+import com.unilms.backend.repository.TimetableSlotMapper;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ExamDatesheetService {
 
     private final ExamDatesheetMapper examDatesheetMapper;
+    private final TimetableSlotMapper timetableSlotMapper;
     private final SectionService sectionService;
     private final SemesterService semesterService;
 
@@ -50,6 +54,7 @@ public class ExamDatesheetService {
         sectionService.getById(sectionId);
         validateRange(examDatesheet);
         examDatesheet.setSectionId(sectionId);
+        validateNoClassConflict(sectionId, examDatesheet);
         examDatesheetMapper.insert(examDatesheet);
         return examDatesheet.getExamDatesheetId();
     }
@@ -59,6 +64,7 @@ public class ExamDatesheetService {
         validateRange(examDatesheet);
         examDatesheet.setExamDatesheetId(examDatesheetId);
         examDatesheet.setSectionId(existing.getSectionId());
+        validateNoClassConflict(existing.getSectionId(), examDatesheet);
         if (examDatesheetMapper.update(examDatesheet) == 0) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
@@ -108,5 +114,43 @@ public class ExamDatesheetService {
                 "Exam end time must be after start time"
             );
         }
+    }
+
+    /**
+     * An exam must not fall on a day that already has a recurring class for the
+     * same section, within that slot's effective range.
+     */
+    private void validateNoClassConflict(Long sectionId, ExamDatesheet examDatesheet) {
+        LocalDate examDate = examDatesheet.getExamDate();
+        if (sectionId == null || examDate == null) {
+            return;
+        }
+        String day = examDate.getDayOfWeek().name().toLowerCase(Locale.ROOT);
+        timetableSlotMapper
+            .find(null, null, sectionId, null)
+            .stream()
+            .filter(slot -> slot.getDayOfWeek() != null && slot.getDayOfWeek().equalsIgnoreCase(day))
+            .filter(slot -> slot.getEffectiveFrom() != null && !examDate.isBefore(slot.getEffectiveFrom()))
+            .filter(
+                slot ->
+                    slot.getEffectiveUntil() == null ||
+                    !examDate.isAfter(slot.getEffectiveUntil())
+            )
+            .findFirst()
+            .ifPresent(slot -> {
+                throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Cannot schedule " +
+                        examDatesheet.getExamType() +
+                        " on " +
+                        examDate +
+                        ": section has a class on " +
+                        slot.getDayOfWeek() +
+                        " " +
+                        slot.getStartTime() +
+                        "-" +
+                        slot.getEndTime()
+                );
+            });
     }
 }
