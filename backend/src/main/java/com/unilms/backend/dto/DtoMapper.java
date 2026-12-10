@@ -55,7 +55,6 @@ import com.unilms.backend.model.generated.DeadlineExtensionWrite;
 import com.unilms.backend.model.generated.AssignmentSubmissionWrite;
 import com.unilms.backend.model.generated.QuestionWrite;
 import com.unilms.backend.model.generated.QuestionReplyWrite;
-import com.unilms.backend.model.generated.QuestionStatus;
 import com.unilms.backend.model.generated.QuestionVisibility;
 import com.unilms.backend.model.generated.SubmissionMode;
 import org.springframework.stereotype.Component;
@@ -674,16 +673,12 @@ public class DtoMapper {
         d.setStudentId(m.getStudentId());
         d.setTitle(m.getTitle());
         d.setBody(m.getBody());
-        d.setStatus(
-            m.getStatus() == null ? null : QuestionStatus.fromValue(m.getStatus())
-        );
         d.setVisibility(
             m.getVisibility() == null
                 ? null
                 : QuestionVisibility.fromValue(m.getVisibility())
         );
         d.setCreatedAt(m.getCreatedAt());
-        d.setResolvedAt(m.getResolvedAt());
         d.setReply(toDto(m.getReply()));
         return d;
     }

@@ -25,13 +25,9 @@ public class Question {
     @NotBlank(message = "Body is required")
     private String body;
 
-    private String status; // open | resolved, set by the server
-
     private String visibility; // public | private
 
     private OffsetDateTime createdAt; // set by the server
 
-    private OffsetDateTime resolvedAt; // set when resolved
-
-    private QuestionReply reply; // the single teacher reply, when one exists
+    private QuestionReply reply; // the single teacher reply; its presence means resolved
 }

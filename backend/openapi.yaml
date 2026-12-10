@@ -1060,13 +1060,6 @@ paths:
       tags: [Questions]
       summary: List questions for a section
       operationId: listQuestions
-      parameters:
-        - name: status
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [open, resolved]
       responses:
         "200":
           description: List of questions
@@ -1136,27 +1129,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-
-  /api/questions/{questionId}/resolve:
-    parameters:
-      - $ref: "#/components/parameters/QuestionId"
-    put:
-      tags: [Questions]
-      summary: Resolve a question
-      operationId: resolveQuestion
-      responses:
-        "200":
-          description: Question resolved
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Question"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
 
   /api/sections/{sectionId}/materials:
     parameters:
@@ -4458,10 +4430,6 @@ components:
           type: string
           nullable: true
 
-    QuestionStatus:
-      type: string
-      enum: [open, resolved]
-
     QuestionVisibility:
       type: string
       enum: [public, private]
@@ -4492,7 +4460,7 @@ components:
 
     Question:
       type: object
-      required: [questionId, sectionId, studentId, title, body, status, visibility, createdAt]
+      required: [questionId, sectionId, studentId, title, body, visibility, createdAt]
       properties:
         questionId:
           type: integer
@@ -4517,15 +4485,9 @@ components:
         body:
           type: string
           minLength: 1
-        status:
-          $ref: "#/components/schemas/QuestionStatus"
         visibility:
           $ref: "#/components/schemas/QuestionVisibility"
         createdAt:
-          type: string
-          format: date-time
-          readOnly: true
-        resolvedAt:
           type: string
           format: date-time
           readOnly: true

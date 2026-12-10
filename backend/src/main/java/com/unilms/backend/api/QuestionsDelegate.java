@@ -25,10 +25,7 @@ public class QuestionsDelegate implements QuestionsApiDelegate {
 
     @Override
     @PreAuthorize("@sectionAccessService.canReadSection(#sectionId)")
-    public ResponseEntity<List<Question>> listQuestions(
-        Long sectionId,
-        String status
-    ) {
+    public ResponseEntity<List<Question>> listQuestions(Long sectionId) {
         Long currentUserId = sectionAccessService.getCurrentUserId();
         // Teachers and admins see every question; students see public ones
         // plus their own private ones.
@@ -37,12 +34,7 @@ public class QuestionsDelegate implements QuestionsApiDelegate {
             sectionAccessService.isTeacherOf(sectionId);
         return ResponseEntity.ok(
             questionService
-                .findBySectionId(
-                    sectionId,
-                    status,
-                    currentUserId,
-                    privileged
-                )
+                .findBySectionId(sectionId, currentUserId, privileged)
                 .stream()
                 .map(dtoMapper::toDto)
                 .toList()
@@ -75,14 +67,6 @@ public class QuestionsDelegate implements QuestionsApiDelegate {
         reply.setAuthorId(sectionAccessService.getCurrentUserId());
         return ResponseEntity.ok(
             dtoMapper.toDto(questionService.reply(questionId, reply))
-        );
-    }
-
-    @Override
-    @PreAuthorize("@sectionAccessService.canManageQuestion(#questionId)")
-    public ResponseEntity<Question> resolveQuestion(Long questionId) {
-        return ResponseEntity.ok(
-            dtoMapper.toDto(questionService.resolve(questionId))
         );
     }
 }
