@@ -8,7 +8,7 @@ A university learning management system, where students, instructors and adminis
 - **Instructors** manage course offerings, create and grade assignments, and publish announcements.
 - **Administrators** maintain users, courses and enrollment, with validated data-entry forms behind every write.
 
-The database and Spring Boot API cover 28 tables across the core academic, course content, class schedule, exam datesheet, assignment, assessment, and grading domains. The React single-page app is the only client; it never talks to PostgreSQL directly.
+The database and Spring Boot API cover 30 tables across the core academic, course content, class schedule, exam datesheet, assignment, assessment, grading, and student-teacher Q&A domains. The React single-page app is the only client; it never talks to PostgreSQL directly.
 
 ## Stack
 
@@ -37,9 +37,9 @@ Each directory has its own README with the rules code there must follow — read
 | Area | State |
 | --- | --- |
 | Frontend | Phase 1 complete. Role screens run on `src/mock/` with `localStorage`; Phase 2 HTTP wiring is pending. |
-| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts and grading operations are implemented. |
-| Database | `schema.sql` has 28 tables: 9 core, 5 course-content/schedule/datesheet, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
-| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for both coursework and assessment table sets pass. |
+| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts, grading operations and student-teacher Q&A are implemented. |
+| Database | `schema.sql` has 30 tables: 9 core, 5 course-content/schedule/datesheet, 2 student-teacher Q&A, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
+| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for the coursework, assessment and Q&A table sets pass. |
 | Deliverables still open | Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
 
 The exam datesheet is administered centrally: one midterm and one final per section, each with a date, time and room, and publication recorded on the rows themselves. A single semester-level flag could only say that a datesheet existed, not what it contained, and it would have to agree with a second source of truth. The semester, class code and weekday are derived through the section and exam date instead of stored again.

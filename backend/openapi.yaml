@@ -31,6 +31,8 @@ tags:
     description: Course sections per subject, semester, and program
   - name: Announcements
     description: Section announcements written by the assigned teacher
+  - name: Questions
+    description: Section-scoped student questions and the assigned teacher's single reply
   - name: Materials
     description: Section course materials (links now, files in Module 4)
   - name: Events
@@ -1050,6 +1052,83 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/sections/{sectionId}/questions:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Questions]
+      summary: List questions for a section
+      operationId: listQuestions
+      responses:
+        "200":
+          description: List of questions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Question"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    post:
+      tags: [Questions]
+      summary: Ask a question in a section
+      operationId: createQuestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionWrite"
+      responses:
+        "201":
+          description: Question created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Question"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/questions/{questionId}/reply:
+    parameters:
+      - $ref: "#/components/parameters/QuestionId"
+    put:
+      tags: [Questions]
+      summary: Write the single teacher reply to a question
+      operationId: replyToQuestion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionReplyWrite"
+      responses:
+        "200":
+          description: Reply created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionReply"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/sections/{sectionId}/materials:
     parameters:
@@ -2619,6 +2698,13 @@ components:
         format: int64
     AnnouncementId:
       name: announcementId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    QuestionId:
+      name: questionId
       in: path
       required: true
       schema:
@@ -4343,3 +4429,94 @@ components:
         comment:
           type: string
           nullable: true
+
+    QuestionVisibility:
+      type: string
+      enum: [public, private]
+
+    QuestionReply:
+      type: object
+      required: [questionReplyId, questionId, authorId, body, createdAt]
+      properties:
+        questionReplyId:
+          type: integer
+          format: int64
+          readOnly: true
+        questionId:
+          type: integer
+          format: int64
+          readOnly: true
+        authorId:
+          type: integer
+          format: int64
+          readOnly: true
+        body:
+          type: string
+          minLength: 1
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    Question:
+      type: object
+      required: [questionId, sectionId, studentId, title, body, visibility, createdAt]
+      properties:
+        questionId:
+          type: integer
+          format: int64
+          readOnly: true
+        sectionId:
+          type: integer
+          format: int64
+        assignmentId:
+          type: integer
+          format: int64
+        assessmentId:
+          type: integer
+          format: int64
+        studentId:
+          type: integer
+          format: int64
+          readOnly: true
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          minLength: 1
+        visibility:
+          $ref: "#/components/schemas/QuestionVisibility"
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        reply:
+          $ref: "#/components/schemas/QuestionReply"
+
+    QuestionWrite:
+      type: object
+      required: [title, body, visibility]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        body:
+          type: string
+          minLength: 1
+        visibility:
+          $ref: "#/components/schemas/QuestionVisibility"
+        assignmentId:
+          type: integer
+          format: int64
+        assessmentId:
+          type: integer
+          format: int64
+
+    QuestionReplyWrite:
+      type: object
+      required: [body]
+      properties:
+        body:
+          type: string
+          minLength: 1

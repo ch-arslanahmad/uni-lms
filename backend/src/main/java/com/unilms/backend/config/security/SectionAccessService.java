@@ -5,6 +5,7 @@ import com.unilms.backend.service.AnnouncementService;
 import com.unilms.backend.service.CourseEventService;
 import com.unilms.backend.service.CourseMaterialService;
 import com.unilms.backend.service.EnrollmentService;
+import com.unilms.backend.service.QuestionService;
 import com.unilms.backend.service.SectionService;
 import com.unilms.backend.service.TeacherSectionService;
 import java.util.List;
@@ -24,6 +25,7 @@ public class SectionAccessService {
     private final AnnouncementService announcementService;
     private final CourseMaterialService courseMaterialService;
     private final CourseEventService courseEventService;
+    private final QuestionService questionService;
 
     public Long getCurrentUserId() {
         var authentication =
@@ -182,6 +184,19 @@ public class SectionAccessService {
         }
         var event = courseEventService.getById(eventId);
         return isTeacherOf(event.getSectionId());
+    }
+
+    /**
+     * Question writes authorize through the owning section, like
+     * announcements. The question is loaded first so a missing id is a 404
+     * and a non-teacher is a 403.
+     */
+    public boolean canManageQuestion(Long questionId) {
+        if (questionId == null) {
+            return false;
+        }
+        var question = questionService.getById(questionId);
+        return isTeacherOf(question.getSectionId());
     }
 
     public boolean canReadEnrollment(Long enrollmentId) {

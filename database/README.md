@@ -6,7 +6,7 @@ Schema, data and SQL for uni-lms. Runs on PostgreSQL without the frontend or bac
 
 ```
 database/
-├── schema.sql      28 tables, constraints and overlap checks
+├── schema.sql      30 tables, constraints and overlap checks
 ├── seed/
 │   └── seed.sql    50+ rows per current table, including one admin account
 ├── queries/        WHERE, ORDER BY, GROUP BY, JOIN, CASE, subquery, aggregate (planned)
@@ -15,11 +15,13 @@ database/
 └── docs/           ERD, 3NF notes, data dictionary (planned)
 ```
 
-This directory holds the nine academic tables plus five proposal-aligned course-content and schedule tables: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and `exam_datesheet`. The seed includes at least 50 rows for each current table. Queries, reports, constraint tests and the ERD/3NF notes still need to be added.
+This directory holds the nine academic tables, five proposal-aligned course-content and schedule tables (`announcement`, `learning_material`, `calendar_event`, `class_schedule`, `exam_datesheet`), and the two student-teacher Q&A tables (`question`, `question_reply`). The seed includes at least 50 rows for each current table. Queries, reports, constraint tests and the ERD/3NF notes still need to be added.
 
 ## Vocabulary
 
 A `section` row is one course offered to one class group in one term. The class group (for example BSIET-1K-J) is identified by `(program_id, semester_id, section_code)` and has no row of its own, so `section_code` repeats once per subject. `enrollment` and `teacher_section` attach to a section row, which means the course and the class group it is taught to, not the class group alone.
+
+The unique key on `section` therefore includes `program_id`, although the submitted proposal lists `(semester_id, subject_id, section_code)`. Without `program_id`, two programs offering the same subject with the same class-group label in one term would collide, and the second row could not be created. The ERD records this deviation from the proposal and its reason.
 
 ## Rules
 

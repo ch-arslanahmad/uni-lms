@@ -13,10 +13,11 @@ Spring Boot API between the React app and PostgreSQL.
 ## Current state
 
 - Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
-- 115 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions and grading.
-- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 31 per-method role and ownership checks across the nine resource delegates. The auth delegate has none, because login is the only public path.
+- 118 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading and student-teacher Q&A.
+- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 102 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
 - The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
+- Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply; a question is resolved exactly when that reply exists.
 
 ## Rules
 
@@ -49,14 +50,14 @@ Implementation follows dependency order. A module begins only after its prerequi
 | 1 Authentication and role-based access control          | Login, profile, and per-method authorization                                | 0             |
 | 2 Course content, timetable, and exam datesheet          | Proposal-aligned course content, recurring schedules, and admin-owned mid/final datesheet | 1 |
 | 3 Assessments, submissions, grading, and results          | Proposal-aligned assignments, assessments, submissions, grading, and result publication | 1, 2 |
-| 4 File storage                                          | SeaweedFS S3 object storage and file attachments                            | 2, 3          |
-| 5 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
-| 6 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
-| 7 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |
+| 4 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
+| 5 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
+| 6 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |
+| 7 Object storage and file handling                       | SeaweedFS S3 object storage and file attachments                            | 2, 3, 5, 6    |
 
 Module 3 follows Module 2 because its paper midterm/final assessments and course workflows depend on the proposal-aligned academic schedule. The datesheet is not generated from assessments: a paper exam needs no submission record, so assessments cannot be its source. There is no persisted semester publication flag; the centrally administered `exam_datesheet` table is the datesheet source of truth.
 
-Modules 4 and 7 are never paired with other work. Module 4 adds an external service and builds on the proposal's `attachment` model. Module 7 verifies the figures Module 3 produced, so pairing it would hide which layer is wrong.
+Modules 6 and 7 are never paired with other work. Module 7 adds an external service and builds on the proposal's `attachment` model. Module 6 verifies the figures Module 3 produced, so pairing it would hide which layer is wrong.
 
 ## Status codes
 
@@ -98,6 +99,7 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 | announcements, learning materials, calendar events             | admin, assigned teacher, or enrolled student                                                               | assigned teacher for its section |
 | class schedules                                                | admin, assigned teacher, or enrolled student                                                               | admin only                  |
 | exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
+| questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 
