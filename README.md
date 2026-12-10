@@ -37,7 +37,7 @@ Each directory has its own README with the rules code there must follow — read
 | Area | State |
 | --- | --- |
 | Frontend | Phase 1 complete. Role screens run on `src/mock/` with `localStorage`; Phase 2 HTTP wiring is pending. |
-| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts, grading operations and student-teacher Q&A are implemented. |
+| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts, grading operations, student-teacher Q&A and admin-only CSV import/export for users, enrolments and subjects are implemented. |
 | Database | `schema.sql` has 30 tables: 9 core, 5 course-content/schedule/datesheet, 2 student-teacher Q&A, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
 | Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for the coursework, assessment and Q&A table sets pass. |
 | Deliverables still open | Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
