@@ -6,7 +6,7 @@ Schema, data and SQL for uni-lms. Runs on PostgreSQL without the frontend or bac
 
 ```
 database/
-├── schema.sql      28 tables, constraints and overlap checks
+├── schema.sql      30 tables, constraints and overlap checks
 ├── seed/
 │   └── seed.sql    50+ rows per current table, including one admin account
 ├── queries/        WHERE, ORDER BY, GROUP BY, JOIN, CASE, subquery, aggregate (planned)
@@ -15,7 +15,7 @@ database/
 └── docs/           ERD, 3NF notes, data dictionary (planned)
 ```
 
-This directory holds the nine academic tables plus five proposal-aligned course-content and schedule tables: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and `exam_datesheet`. The seed includes at least 50 rows for each current table. Queries, reports, constraint tests and the ERD/3NF notes still need to be added.
+This directory holds the nine academic tables, five proposal-aligned course-content and schedule tables (`announcement`, `learning_material`, `calendar_event`, `class_schedule`, `exam_datesheet`), and the two student-teacher Q&A tables (`question`, `question_reply`). The seed includes at least 50 rows for each current table. Queries, reports, constraint tests and the ERD/3NF notes still need to be added.
 
 ## Vocabulary
 
