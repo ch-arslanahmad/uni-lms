@@ -24,6 +24,7 @@ public class Enrollment {
 
     // --- read-only, filled by join SQL; never written back ---
     private String termName;
+    private String sectionCode;
     private String teacherName;
     private String subjectCode;
     private String subjectTitle;

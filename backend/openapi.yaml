@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: >
     OpenAPI 3.0 specification for the University LMS Spring Boot backend,
-    covering core academic records and the proposal-aligned Module 2 workflows.
+    covering core academic records and the proposal-aligned course workflows.
 
 servers:
   - url: http://localhost:8080
@@ -34,7 +34,7 @@ tags:
   - name: Questions
     description: Section-scoped student questions and the assigned teacher's single reply
   - name: Materials
-    description: Section course materials (links now, files in Module 4)
+    description: Section course materials (external links; file attachments come with object storage)
   - name: Events
     description: Section events such as review sessions and makeup classes
   - name: Timetable
@@ -61,6 +61,8 @@ tags:
     description: Marks recorded for a submission, with publication state
   - name: Assessments
     description: Quizzes, papers and projects with questions and student attempts
+  - name: Transfer
+    description: Admin-only bulk CSV import, export and templates
 security:
   - cookieAuth: []
 
@@ -2621,6 +2623,164 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /api/transfer/import/users:
+    post:
+      tags: [Transfer]
+      summary: Import user accounts from a CSV file
+      operationId: importUsersCsv
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    CSV with the header name,email,role,department_code.
+                    role is student, teacher or admin; department_code may be
+                    blank for admins.
+      responses:
+        "200":
+          description: >
+            Import finished. When rowErrors is non-empty nothing was
+            inserted; each error names its 1-based data row.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/transfer/import/enrollments:
+    post:
+      tags: [Transfer]
+      summary: Import enrollments from a CSV file
+      operationId: importEnrollmentsCsv
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    CSV with the header
+                    student_roll_no,term_name,class_section_code.
+      responses:
+        "200":
+          description: >
+            Import finished. When rowErrors is non-empty nothing was
+            inserted; each error names its 1-based data row.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/transfer/import/subjects:
+    post:
+      tags: [Transfer]
+      summary: Import subjects from a CSV file
+      operationId: importSubjectsCsv
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: >
+                    CSV with the header
+                    subject_code,title,department_code,credit_hours.
+      responses:
+        "200":
+          description: >
+            Import finished. When rowErrors is non-empty nothing was
+            inserted; each error names its 1-based data row.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/transfer/export/{type}:
+    parameters:
+      - $ref: "#/components/parameters/TransferType"
+    get:
+      tags: [Transfer]
+      summary: Export a dataset as CSV
+      operationId: exportTransferCsv
+      responses:
+        "200":
+          description: CSV export of the requested dataset
+          headers:
+            Content-Disposition:
+              description: Attachment with a filename such as users.csv
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/transfer/templates/{type}:
+    parameters:
+      - $ref: "#/components/parameters/TransferType"
+    get:
+      tags: [Transfer]
+      summary: Download a header-only CSV template
+      operationId: getTransferTemplate
+      responses:
+        "200":
+          description: Header-only CSV template for the requested dataset
+          headers:
+            Content-Disposition:
+              description: Attachment with a filename such as users.csv
+              schema:
+                type: string
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2801,6 +2961,14 @@ components:
       schema:
         type: integer
         format: int64
+    TransferType:
+      name: type
+      in: path
+      required: true
+      description: Dataset to transfer
+      schema:
+        type: string
+        enum: [users, enrollments, subjects]
 
   responses:
     BadRequest:
@@ -4520,3 +4688,56 @@ components:
         body:
           type: string
           minLength: 1
+
+    ImportResult:
+      type: object
+      required: [insertedCount, credentials, rowErrors]
+      properties:
+        insertedCount:
+          type: integer
+          format: int32
+          description: Rows inserted; always 0 when rowErrors is non-empty.
+        credentials:
+          type: array
+          description: >
+            One-time credentials for a user import; empty for the other
+            datasets.
+          items:
+            $ref: "#/components/schemas/ImportCredential"
+        rowErrors:
+          type: array
+          description: >
+            Every rejected row; an import with errors inserts nothing.
+          items:
+            $ref: "#/components/schemas/ImportRowError"
+
+    ImportCredential:
+      type: object
+      required: [row, username, email, oneTimePassword]
+      properties:
+        row:
+          type: integer
+          format: int32
+          description: 1-based data row, header excluded
+        username:
+          type: string
+        email:
+          type: string
+        oneTimePassword:
+          type: string
+          description: >
+            Shown once; the stored value is only the BCrypt hash.
+
+    ImportRowError:
+      type: object
+      required: [row, field, message]
+      properties:
+        row:
+          type: integer
+          format: int32
+          description: 1-based data row, header excluded
+        field:
+          type: string
+          description: CSV column name, or file for a file-level problem
+        message:
+          type: string

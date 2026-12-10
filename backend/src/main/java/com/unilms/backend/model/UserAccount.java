@@ -59,4 +59,5 @@ public class UserAccount {
 
     // --- read-only, filled by join SQL; never written back ---
     private String departmentName;
+    private String departmentCode;
 }

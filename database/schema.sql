@@ -250,6 +250,11 @@ ON class_schedule
 FOR EACH ROW
 EXECUTE FUNCTION reject_overlapping_class_schedule();
 
+-- TODO(issue #3): add a trigger (and a mirror on exam_datesheet) rejecting a
+-- class_schedule row whose weekday falls inside an exam date for the same
+-- section, within the slot's effective range. The API enforces this in the
+-- service layer for now; the trigger is the database-level guarantee.
+
 -- Exam datesheet: mid/final schedule the admin defines and publishes. Semester,
 -- class code and weekday are derived, not stored.
 CREATE TABLE IF NOT EXISTS exam_datesheet (

@@ -13,11 +13,12 @@ Spring Boot API between the React app and PostgreSQL.
 ## Current state
 
 - Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
-- 118 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading and student-teacher Q&A.
-- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 102 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
+- 123 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading, student-teacher Q&A and bulk CSV transfer.
+- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 107 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
 - The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
 - Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply; a question is resolved exactly when that reply exists.
+- Admin-only bulk CSV transfer is implemented: import, export and header-only templates for users, enrolments and subjects. Imports are all-or-nothing, and a user import returns one-time credentials in its JSON response.
 
 ## Rules
 
@@ -31,6 +32,14 @@ Spring Boot API between the React app and PostgreSQL.
 - Attempt answers and viva records store the marks used to calculate an attempt's grade. `GradeService.saveAttemptGrade` validates those marks and calculates the total instead of trusting a client-supplied total. Written-answer marks cannot be changed after the grade is published.
 - `VivaRecordService` owns the project-viva workflow: confirm the attempt belongs to a project assessment, use the authenticated caller as teacher, and enforce the conducted/absent rules. A project grade cannot be published until its viva record exists, and its viva cannot change after publication.
 - PostgreSQL enforces row-level facts such as one attempt per student and assessment, valid parent relationships, and absent-viva rows having no conducted time and zero marks. Session-dependent rules stay in the services and delegate authorization checks.
+
+## CSV transfer design
+
+- Every import validates the header and all rows before it writes: any row error means the whole file is rejected, and all row errors come back in one response. Row numbers are 1-based with the header excluded; file-level problems (header mismatch, no data rows, over 5000 rows) arrive as a single row-0 error. One `@Transactional` per import keeps the write atomic.
+- A user has no username column in the CSV, so the username is derived from the email local-part and a collision is a row error. Each imported account gets a cryptographically random one-time password (never `java.util.Random`); only its BCrypt hash is stored and the plaintext is returned once, in the `credentials` array of the response.
+- Enrolments are resolved by natural key: `student_roll_no` is the student's user id, `term_name` is `semester.term_year`, and `class_section_code` is `section.section_code`. Term names repeat across semesters in the data, and a section code repeats across subjects in a term, so a row is only accepted when term, code and roll number single out exactly one section and one student.
+- Exports and templates are written with Apache Commons CSV (RFC 4180 quoting), so a comma, a quote or a line break inside a field survives the round trip. A cell starting with `=`, `+`, `-` or `@` is prefixed with an apostrophe: Excel would otherwise evaluate it as a formula when the admin opens the file.
+- Duplicates are rejected as row errors. The unique keys in the database stay the real guard, so two simultaneous imports racing past the pre-checks end in a 409 and a rollback rather than a duplicate row.
 
 ## Authentication
 
@@ -100,6 +109,7 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 | class schedules                                                | admin, assigned teacher, or enrolled student                                                               | admin only                  |
 | exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
 | questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
+| transfer import/export/templates                                  | admin only                                                                                                | admin only |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 
