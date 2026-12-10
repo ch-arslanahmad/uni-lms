@@ -5,7 +5,6 @@ import com.unilms.backend.dto.DtoMapper;
 import com.unilms.backend.model.generated.Question;
 import com.unilms.backend.model.generated.QuestionReply;
 import com.unilms.backend.model.generated.QuestionReplyWrite;
-import com.unilms.backend.model.generated.QuestionStatus;
 import com.unilms.backend.model.generated.QuestionWrite;
 import com.unilms.backend.service.QuestionService;
 import java.time.OffsetDateTime;
@@ -28,7 +27,7 @@ public class QuestionsDelegate implements QuestionsApiDelegate {
     @PreAuthorize("@sectionAccessService.canReadSection(#sectionId)")
     public ResponseEntity<List<Question>> listQuestions(
         Long sectionId,
-        QuestionStatus status
+        String status
     ) {
         Long currentUserId = sectionAccessService.getCurrentUserId();
         // Teachers and admins see every question; students see public ones
@@ -40,7 +39,7 @@ public class QuestionsDelegate implements QuestionsApiDelegate {
             questionService
                 .findBySectionId(
                     sectionId,
-                    status == null ? null : status.getValue(),
+                    status,
                     currentUserId,
                     privileged
                 )

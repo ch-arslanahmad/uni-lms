@@ -28,6 +28,18 @@ public class QuestionService {
         Long currentUserId,
         boolean privileged
     ) {
+        // The OpenAPI enum is documentation for a String filter, so the
+        // allowed values are checked here instead of silently matching none.
+        if (
+            status != null &&
+            !status.equals("open") &&
+            !status.equals("resolved")
+        ) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "status must be open or resolved"
+            );
+        }
         var questions = questionMapper.findBySectionId(
             sectionId,
             status,

@@ -1065,7 +1065,8 @@ paths:
           in: query
           required: false
           schema:
-            $ref: "#/components/schemas/QuestionStatus"
+            type: string
+            enum: [open, resolved]
       responses:
         "200":
           description: List of questions
