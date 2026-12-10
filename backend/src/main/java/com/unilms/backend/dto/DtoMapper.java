@@ -23,6 +23,8 @@ import com.unilms.backend.model.Assignment;
 import com.unilms.backend.model.Requirement;
 import com.unilms.backend.model.DeadlineExtension;
 import com.unilms.backend.model.AssignmentSubmission;
+import com.unilms.backend.model.Question;
+import com.unilms.backend.model.QuestionReply;
 import com.unilms.backend.model.generated.DepartmentWrite;
 import com.unilms.backend.model.generated.AnnouncementWrite;
 import com.unilms.backend.model.generated.CourseEventWrite;
@@ -51,6 +53,10 @@ import com.unilms.backend.model.generated.RequirementWrite;
 import com.unilms.backend.model.generated.RequirementType;
 import com.unilms.backend.model.generated.DeadlineExtensionWrite;
 import com.unilms.backend.model.generated.AssignmentSubmissionWrite;
+import com.unilms.backend.model.generated.QuestionWrite;
+import com.unilms.backend.model.generated.QuestionReplyWrite;
+import com.unilms.backend.model.generated.QuestionStatus;
+import com.unilms.backend.model.generated.QuestionVisibility;
 import com.unilms.backend.model.generated.SubmissionMode;
 import org.springframework.stereotype.Component;
 
@@ -641,6 +647,65 @@ public class DtoMapper {
         d.setEffectiveFrom(m.getEffectiveFrom());
         d.setEffectiveUntil(m.getEffectiveUntil());
         d.setCreatedBy(m.getCreatedBy());
+        return d;
+    }
+
+    public Question toModel(QuestionWrite w) {
+        var m = new Question();
+        m.setTitle(w.getTitle());
+        m.setBody(w.getBody());
+        m.setVisibility(
+            w.getVisibility() == null ? null : w.getVisibility().getValue()
+        );
+        m.setAssignmentId(w.getAssignmentId());
+        m.setAssessmentId(w.getAssessmentId());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.Question toDto(Question m) {
+        if (m == null) {
+            return null;
+        }
+        var d = new com.unilms.backend.model.generated.Question();
+        d.setQuestionId(m.getQuestionId());
+        d.setSectionId(m.getSectionId());
+        d.setAssignmentId(m.getAssignmentId());
+        d.setAssessmentId(m.getAssessmentId());
+        d.setStudentId(m.getStudentId());
+        d.setTitle(m.getTitle());
+        d.setBody(m.getBody());
+        d.setStatus(
+            m.getStatus() == null ? null : QuestionStatus.fromValue(m.getStatus())
+        );
+        d.setVisibility(
+            m.getVisibility() == null
+                ? null
+                : QuestionVisibility.fromValue(m.getVisibility())
+        );
+        d.setCreatedAt(m.getCreatedAt());
+        d.setResolvedAt(m.getResolvedAt());
+        d.setReply(toDto(m.getReply()));
+        return d;
+    }
+
+    public QuestionReply toModel(QuestionReplyWrite w) {
+        var m = new QuestionReply();
+        m.setBody(w.getBody());
+        return m;
+    }
+
+    public com.unilms.backend.model.generated.QuestionReply toDto(
+        QuestionReply m
+    ) {
+        if (m == null) {
+            return null;
+        }
+        var d = new com.unilms.backend.model.generated.QuestionReply();
+        d.setQuestionReplyId(m.getQuestionReplyId());
+        d.setQuestionId(m.getQuestionId());
+        d.setAuthorId(m.getAuthorId());
+        d.setBody(m.getBody());
+        d.setCreatedAt(m.getCreatedAt());
         return d;
     }
 }
