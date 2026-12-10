@@ -12,9 +12,9 @@ Graded authority is the course briefs (DBMS deliverables; React deliverables). T
 
 After cloning, activate the hooks once: `git config core.hooksPath scripts/hooks`. They run on commit/push and will block you:
 
-- `pre-commit`: frontend `lint` + `tsc -b` if `frontend/` is staged; backend compile if `backend/` is staged.
+- `pre-commit`: frontend `lint` + `tsc -b` if frontend code or build inputs are staged; backend compile if backend code or build inputs are staged. Docs-only changes under those directories do not trigger a build.
 - `commit-msg`: Conventional Commits (`feat|fix|docs|chore|refactor|test|style|build|ci|revert`).
-- `pre-push`: frontend production build and backend package for the parts being pushed.
+- `pre-push`: frontend production build and backend package for the code or build inputs being pushed; docs-only commits skip both builds.
 
 Backend, from `backend/`:
 
