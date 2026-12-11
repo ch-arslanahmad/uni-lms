@@ -39,6 +39,15 @@ Spring Boot API between the React app and PostgreSQL.
 
 Compose exposes SeaweedFS S3 on port `8333` and its master console on `9333`. Reconciliation must allow a grace period: the object write can happen before the `file_record` transaction commits.
 
+For local setup, copy the repository's `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+docker compose up -d
+```
+
+Compose reads the single `APP_STORAGE_*` source for SeaweedFS credentials, the bucket initializer, and the backend. `.env` is ignored and should contain real credentials outside this local example; `.env.example` documents the safe development defaults. For a host-side backend run, load the same values first with `set -a; . ./.env; set +a`.
+
 ## Rules
 
 - No SQL in controllers. Controllers → services → repositories.

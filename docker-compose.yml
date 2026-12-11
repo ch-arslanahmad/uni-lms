@@ -8,7 +8,32 @@ services:
       - "9333:9333"
     volumes:
       - seaweedfs_data:/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${APP_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${APP_STORAGE_SECRET_KEY}
     restart: unless-stopped
+
+  seaweedfs-init:
+    image: amazon/aws-cli:2.43.6
+    container_name: uni-lms-seaweedfs-init
+    depends_on:
+      seaweedfs:
+        condition: service_started
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        for attempt in $$(seq 1 30); do
+          aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket "$$APP_STORAGE_BUCKET" && exit 0;
+          aws --endpoint-url http://seaweedfs:8333 s3api create-bucket --bucket "$$APP_STORAGE_BUCKET" && exit 0;
+          sleep 2;
+        done;
+        exit 1
+    environment:
+      AWS_ACCESS_KEY_ID: ${APP_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${APP_STORAGE_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${APP_STORAGE_REGION}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
+    restart: "no"
 
   db:
     image: postgres:16.16-alpine3.25
@@ -40,17 +65,19 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_started
+      seaweedfs-init:
+        condition: service_completed_successfully
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/uni_lms
       SPRING_DATASOURCE_USERNAME: uni_lms
       SPRING_DATASOURCE_PASSWORD: uni_lms
       SPRING_SQL_INIT_MODE: never
       APP_STORAGE_ENDPOINT: http://seaweedfs:8333
-      APP_STORAGE_ACCESS_KEY: admin
-      APP_STORAGE_SECRET_KEY: secret
-      APP_STORAGE_BUCKET: uni-lms-files
-      APP_STORAGE_PATH_STYLE: "true"
-      APP_STORAGE_REGION: us-east-1
+      APP_STORAGE_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY}
+      APP_STORAGE_SECRET_KEY: ${APP_STORAGE_SECRET_KEY}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
+      APP_STORAGE_PATH_STYLE: ${APP_STORAGE_PATH_STYLE}
+      APP_STORAGE_REGION: ${APP_STORAGE_REGION}
     ports:
       - "8080:8080"
     healthcheck:
