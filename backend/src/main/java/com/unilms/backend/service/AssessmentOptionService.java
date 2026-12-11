@@ -19,6 +19,11 @@ public class AssessmentOptionService {
         return options.findByQuestionId(questionId);
     }
 
+    public List<AssessmentOption> findLabelsByQuestionId(Long questionId) {
+        requireMcqQuestion(questionId);
+        return options.findByQuestionId(questionId);
+    }
+
     public AssessmentOption getById(Long optionId) {
         return options.findById(optionId).orElseThrow(() -> notFound("Assessment option"));
     }

@@ -20,6 +20,9 @@ public interface AssessmentAttemptMapper {
         @Param("assessmentId") Long assessmentId
     );
 
+    @Select("SELECT assessment_attempt_id, assessment_id, student_id, submitted_at FROM assessment_attempt WHERE assessment_id = #{assessmentId} AND student_id = #{studentId}")
+    Optional<AssessmentAttempt> findByAssessmentAndStudent(@Param("assessmentId") Long assessmentId, @Param("studentId") Long studentId);
+
     @Select(
         "SELECT assessment_attempt_id, assessment_id, student_id, submitted_at FROM assessment_attempt WHERE assessment_attempt_id = #{attemptId}"
     )

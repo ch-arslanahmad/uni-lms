@@ -8,6 +8,7 @@ import com.unilms.backend.model.generated.AssessmentQuestion;
 import com.unilms.backend.model.generated.AssessmentQuestionWrite;
 import com.unilms.backend.model.generated.AssessmentWrite;
 import com.unilms.backend.model.generated.AssessmentOption;
+import com.unilms.backend.model.generated.StudentAssessmentOption;
 import com.unilms.backend.model.generated.AssessmentOptionWrite;
 import com.unilms.backend.model.generated.AssessmentAttempt;
 import com.unilms.backend.model.generated.AssessmentAnswer;
@@ -93,6 +94,18 @@ public class AssessmentsDelegate implements AssessmentsApiDelegate {
     }
 
     @Override
+    @PreAuthorize("@assessmentAccessService.canReadAssessmentQuestion(#assessmentQuestionId)")
+    public ResponseEntity<List<StudentAssessmentOption>> listStudentAssessmentOptions(Long assessmentQuestionId) {
+        return ResponseEntity.ok(assessmentOptionService.findLabelsByQuestionId(assessmentQuestionId).stream().map(option -> {
+            var safeOption = new StudentAssessmentOption();
+            safeOption.setAssessmentOptionId(option.getAssessmentOptionId());
+            safeOption.setAssessmentQuestionId(option.getAssessmentQuestionId());
+            safeOption.setLabel(option.getLabel());
+            return safeOption;
+        }).toList());
+    }
+
+    @Override
     @PreAuthorize("@assessmentAccessService.canManageQuestion(#assessmentQuestionId)")
     public ResponseEntity<AssessmentOption> createAssessmentOption(Long assessmentQuestionId, AssessmentOptionWrite write) {
         Long id = assessmentOptionService.create(assessmentQuestionId, dtoMapper.toModel(write));
@@ -120,6 +133,14 @@ public class AssessmentsDelegate implements AssessmentsApiDelegate {
                 .map(dtoMapper::toDto)
                 .toList()
         );
+    }
+
+    @Override
+    @PreAuthorize("@sectionAccessService.isStudentRole() and @assessmentAccessService.canReadAssessment(#assessmentId)")
+    public ResponseEntity<AssessmentAttempt> getStudentAssessmentAttempt(Long assessmentId) {
+        return assessmentAttemptService.findByAssessmentAndStudent(assessmentId, sectionAccessService.getCurrentUserId())
+            .map(attempt -> ResponseEntity.ok(dtoMapper.toDto(attempt)))
+            .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @Override

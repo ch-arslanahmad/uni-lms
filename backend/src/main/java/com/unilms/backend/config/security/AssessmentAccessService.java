@@ -17,6 +17,11 @@ public class AssessmentAccessService {
         return sectionAccessService.canReadSection(assessment.getSectionId());
     }
 
+    public boolean canReadAssessmentQuestion(Long questionId) {
+        var question = assessmentService.getQuestionById(questionId);
+        return canReadAssessment(question.getAssessmentId());
+    }
+
     public boolean canManageAssessment(Long assessmentId) {
         var assessment = assessmentService.getById(assessmentId);
         return sectionAccessService.isAdmin() || sectionAccessService.isTeacherOf(assessment.getSectionId());

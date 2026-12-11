@@ -22,6 +22,11 @@ public class AssessmentAttemptService {
         return attempts.findByAssessmentId(assessmentId);
     }
 
+    public java.util.Optional<AssessmentAttempt> findByAssessmentAndStudent(Long assessmentId, Long studentId) {
+        assessments.getById(assessmentId);
+        return attempts.findByAssessmentAndStudent(assessmentId, studentId);
+    }
+
     public AssessmentAttempt getById(Long attemptId) {
         return attempts.findById(attemptId).orElseThrow(() -> notFound("Assessment attempt"));
     }

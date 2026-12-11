@@ -2347,6 +2347,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+
     post:
       tags: [Assessments]
       summary: Add an option to a multiple-choice question
@@ -2459,6 +2460,50 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /api/student/assessment-questions/{assessmentQuestionId}/options:
+    parameters:
+      - $ref: "#/components/parameters/AssessmentQuestionId"
+    get:
+      tags: [Assessments]
+      summary: List option labels without answer keys for students
+      operationId: listStudentAssessmentOptions
+      responses:
+        "200":
+          description: Student-safe multiple-choice options
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudentAssessmentOption"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/assessments/{assessmentId}/my-attempt:
+    parameters:
+      - $ref: "#/components/parameters/AssessmentId"
+    get:
+      tags: [Assessments]
+      summary: Get the current student's attempt for an assessment
+      operationId: getStudentAssessmentAttempt
+      responses:
+        "200":
+          description: The student's attempt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssessmentAttempt"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No attempt exists
 
   /api/attempts/{assessmentAttemptId}:
     parameters:
@@ -4627,6 +4672,19 @@ components:
           minLength: 1
         isCorrect:
           type: boolean
+
+    StudentAssessmentOption:
+      type: object
+      required: [assessmentOptionId, assessmentQuestionId, label]
+      properties:
+        assessmentOptionId:
+          type: integer
+          format: int64
+        assessmentQuestionId:
+          type: integer
+          format: int64
+        label:
+          type: string
 
     AssessmentAttempt:
       type: object
