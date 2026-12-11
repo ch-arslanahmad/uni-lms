@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GraduationCap, Menu, X, LogIn, UserRound } from "lucide-react";
 import type { User } from "../models";
 import { NavLink } from "react-router-dom";
+import { ProfileMenu } from "./ProfileMenu";
 
 const navlinks = [
   { label: "Dashboard", href: "/" },
@@ -51,19 +52,9 @@ function Navbar({ user }: { user: User }) {
           ))}
         </ul>
 
-        {/* Desktop user chip + login */}
+        {/* Desktop profile menu */}
         <div className="hidden items-center gap-3 md:flex">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <UserRound className="h-4 w-4 text-slate-500" />
-            {user.name}
-          </div>
-          <NavLink
-            to="/login"
-            className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-blue-500 transition-colors hover:bg-blue-500 hover:text-white"
-          >
-            <LogIn className="h-4 w-4" />
-            Login
-          </NavLink>
+          <ProfileMenu fallbackName={user.name} />
         </div>
 
         {/* Mobile toggle */}
