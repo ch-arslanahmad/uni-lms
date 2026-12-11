@@ -4,28 +4,23 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import Footer from "../Footer";
 import { Badge } from "../ui/badge";
 import { LoadingState, ErrorState } from "../AsyncStates";
-import { useRequireRole } from "../../auth/AuthContext";
+import { useAuth, useRequireRole } from "../../auth/AuthContext";
 import { Role } from "../../models";
 import {
-  getTeacherProfile,
-  mockApi,
-  TEACHER_SNAPSHOT_KEY,
-  TEACHER_SNAPSHOT_VERSION,
   useApiQuery,
   type AssessmentAnswer,
   type AssessmentAttempt,
   type AssessmentQuestion,
   type GradeCategory,
-  type PersistedTeacherSnapshot,
   type SectionResultState,
   type TeacherAnnouncement,
   type TeacherAssessment,
   type TeacherEvent,
   type TeacherMaterial,
   type TeacherQuestion,
-  type TeacherSnapshot,
   type TeacherSubmission,
 } from "../../api";
+import { loadTeacherSnapshot } from "../../api/teacher";
 
 export interface TeacherContext {
   assessments: TeacherAssessment[];
@@ -51,70 +46,10 @@ export interface TeacherContext {
   resultStates: SectionResultState[];
   setResultStates: React.Dispatch<React.SetStateAction<SectionResultState[]>>;
 }
-// Phase 1 persistence: the API returns a fresh snapshot, then local edits replay
-// on top of it. Phase 2 replaces this with real API mutations.
-const SNAPSHOT_ID_KEYS: Partial<Record<keyof TeacherSnapshot, string>> = {
-  assessments: "id",
-  submissions: "id",
-  questions: "id",
-  materials: "id",
-  announcements: "id",
-  events: "id",
-  assessmentQuestions: "id",
-  assessmentAttempts: "id",
-  assessmentAnswers: "id",
-  categories: "id",
-  resultStates: "sectionId",
-};
-
-function mergeArray(fresh: unknown[], saved: unknown[], idKey: string): unknown[] {
-  const byId = new Map<string, unknown>();
-  for (const item of fresh) {
-    const record = item as Record<string, unknown>;
-    const id = String(record[idKey]);
-    if (id && id !== "undefined") byId.set(id, item);
-  }
-  for (const item of saved) {
-    if (!item || typeof item !== "object") continue;
-    const record = item as Record<string, unknown>;
-    const id = String(record[idKey]);
-    if (!id || id === "undefined") continue;
-    byId.set(id, { ...(byId.get(id) as Record<string, unknown> | undefined), ...record });
-  }
-  return [...byId.values()];
-}
-
-function hydrate(fresh: TeacherSnapshot): TeacherSnapshot {
-  try {
-    const raw = localStorage.getItem(TEACHER_SNAPSHOT_KEY);
-    if (!raw) return fresh;
-    const parsed = JSON.parse(raw) as Partial<PersistedTeacherSnapshot> & Partial<TeacherSnapshot>;
-    if (parsed.version === TEACHER_SNAPSHOT_VERSION && parsed.data) {
-      return parsed.data;
-    }
-
-    // Older snapshots stored arrays directly. Merge them by id so local edits
-    // survive while newly seeded records stay visible.
-    const saved = parsed as Record<string, unknown>;
-    const freshRecord = { ...fresh } as unknown as Record<string, unknown[]>;
-    for (const key of Object.keys(fresh) as (keyof TeacherSnapshot)[]) {
-      const savedItems = saved[key];
-      if (!Array.isArray(savedItems)) continue;
-      const idKey = SNAPSHOT_ID_KEYS[key];
-      freshRecord[key] = idKey
-        ? mergeArray(freshRecord[key], savedItems, idKey)
-        : savedItems;
-    }
-    return freshRecord as unknown as TeacherSnapshot;
-  } catch {
-    return fresh;
-  }
-}
-
 function TeacherLayout() {
-  const teacher = getTeacherProfile();
+  const { user } = useAuth();
   const guard = useRequireRole(Role.teacher);
-  const snapshot = useApiQuery(() => mockApi.loadTeacherSnapshot());
+  const snapshot = useApiQuery(loadTeacherSnapshot);
 
   const [assessments, setAssessments] = useState<TeacherAssessment[]>([]);
   const [submissions, setSubmissions] = useState<TeacherSubmission[]>([]);
@@ -127,11 +62,10 @@ function TeacherLayout() {
   const [assessmentAnswers, setAssessmentAnswers] = useState<AssessmentAnswer[]>([]);
   const [categories, setCategories] = useState<GradeCategory[]>([]);
   const [resultStates, setResultStates] = useState<SectionResultState[]>([]);
-  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     if (!snapshot.data) return;
-    const data = hydrate(snapshot.data);
+    const data = snapshot.data;
     setAssessments(data.assessments);
     setSubmissions(data.submissions);
     setQuestions(data.questions);
@@ -143,32 +77,14 @@ function TeacherLayout() {
     setAssessmentAnswers(data.assessmentAnswers);
     setCategories(data.categories);
     setResultStates(data.resultStates);
-    setHydrated(true);
   }, [snapshot.data]);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      localStorage.setItem(TEACHER_SNAPSHOT_KEY, JSON.stringify({
-        version: TEACHER_SNAPSHOT_VERSION,
-        data: {
-          assessments, submissions, questions, materials, announcements, events,
-          assessmentQuestions, assessmentAttempts, assessmentAnswers,
-          categories, resultStates,
-        } satisfies TeacherSnapshot,
-      } satisfies PersistedTeacherSnapshot));
-    } catch {
-      // Storage quota can be reached by large demo attachments; keep the in-memory session usable.
-    }
-  }, [hydrated, assessments, submissions, questions, materials, announcements, events,
-    assessmentQuestions, assessmentAttempts, assessmentAnswers, categories, resultStates]);
 
   const pendingGrading = useMemo(() => submissions.filter((s) => s.status === "submitted").length, [submissions]);
   const pendingQuestions = useMemo(() => questions.filter((q) => q.status === "open" && !q.answer).length, [questions]);
 
   if (guard) return <>{guard}</>;
   if (snapshot.error) return <ErrorState message={snapshot.error} onRetry={snapshot.retry} />;
-  if (snapshot.loading || !snapshot.data || !hydrated) return <LoadingState label="Loading teacher workspace…" />;
+  if (snapshot.loading || !snapshot.data) return <LoadingState label="Loading teacher workspace…" />;
 
   const nav = [
     { label: "Dashboard", to: "/teacher", end: true, badge: 0 },
@@ -206,7 +122,7 @@ function TeacherLayout() {
               ))}
             </ul>
           </div>
-          <div className="hidden items-center gap-2 text-sm font-medium sm:flex"><UserRound className="size-4 text-muted-foreground" />{teacher?.name ?? "Teacher"}</div>
+          <div className="hidden items-center gap-2 text-sm font-medium sm:flex"><UserRound className="size-4 text-muted-foreground" />{user?.fullName ?? "Teacher"}</div>
         </nav>
       </header>
       <main className="flex-1">

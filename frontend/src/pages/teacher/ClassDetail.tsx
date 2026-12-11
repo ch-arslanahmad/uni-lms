@@ -19,7 +19,6 @@ import { useAdminStore } from "../../lib/adminStore";
 import { examTypeLabel } from "../../mock/calendar";
 import {
   calculateCourseResults,
-  fileToSubmissionFile,
   nowTimestamp,
   getSectionStudents,
   getTeacherSection,
@@ -635,7 +634,10 @@ function ClassDetail() {
                     label="Upload attachment"
                     fileName={matName && !matUrl ? matName : ""}
                     onFileChange={(name) => { setMatName(name); setMatUrl(""); setMatSize("file"); }}
-                    onFileSelected={(file) => { if (!file) { setMatFile(null); return; } void fileToSubmissionFile(file).then(setMatFile); }}
+                    onFileSelected={(file) => {
+                      if (!file) { setMatFile(null); return; }
+                      setMatFile({ name: file.name, mimeType: file.type || "application/octet-stream", size: file.size, url: URL.createObjectURL(file) });
+                    }}
                     hint="Upload course outline or supporting material file"
                   />
                   {matFile && <p className="text-xs text-muted-foreground">Stored file: {matFile.name} · {matFile.mimeType} · {matFile.size} bytes</p>}
@@ -791,7 +793,10 @@ function ClassDetail() {
                             label="Relevant document (required)"
                             fileName={act.documentName}
                             onFileChange={(name) => setAct({ ...act, documentName: name })}
-                            onFileSelected={(file) => { if (!file) { setActFile(null); return; } void fileToSubmissionFile(file).then(setActFile); }}
+                            onFileSelected={(file) => {
+                              if (!file) { setActFile(null); return; }
+                              setActFile({ name: file.name, mimeType: file.type || "application/octet-stream", size: file.size, url: URL.createObjectURL(file) });
+                            }}
                             hint="Upload question paper, brief, or instructions file. Required for assignments, quizzes, projects, and exams."
                           />
                           {actFile && <p className="text-xs text-muted-foreground">Stored file: {actFile.name} · {actFile.mimeType} · {actFile.size} bytes</p>}
