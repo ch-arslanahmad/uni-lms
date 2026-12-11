@@ -61,4 +61,11 @@ public interface FileRecordMapper {
 
     @Delete("DELETE FROM file_record WHERE file_record_id = #{fileRecordId}")
     int delete(@Param("fileRecordId") Long fileRecordId);
+
+    @Select(
+        "SELECT EXISTS(SELECT 1 FROM file_record WHERE stored_location = #{storedLocation})"
+    )
+    boolean existsByStoredLocation(
+        @Param("storedLocation") String storedLocation
+    );
 }
