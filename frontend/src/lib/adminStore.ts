@@ -193,7 +193,9 @@ export async function hydrateAdminStore(): Promise<void> {
 /** Publish (or retract) the mid/final datesheet for teachers and students. */
 export function setDatesheetPublished(published: boolean) {
   commit({ ...state, datesheetPublished: published });
-  void (published ? adminApi.publishDatesheet() : adminApi.retractDatesheet()).then(() =>
+  const semesterId = state.academicTerms.find((term) => term.isActive)?.id ?? state.academicTerms[0]?.id;
+  if (semesterId == null) return;
+  void (published ? adminApi.publishDatesheet(semesterId) : adminApi.retractDatesheet(semesterId)).then(() =>
     hydrateAdminStore(),
   );
 }
@@ -368,6 +370,14 @@ export function saveSubject(
       subjects: [...state.subjects, { id: nextId(state.subjects), code, title, departmentCode: input.departmentCode, creditHours: input.creditHours }],
     });
   }
+  const existing = state.subjects.find((subject) => subject.code === originalCode);
+  const departmentId = (state.departments.find((department) => department.code === input.departmentCode) as (DepartmentRow & { departmentId?: number }) | undefined)?.departmentId;
+  if (departmentId != null) {
+    void (existing
+      ? adminApi.updateSubject(existing.id, { departmentId, code, title, creditHours: input.creditHours })
+      : adminApi.createSubject({ departmentId, code, title, creditHours: input.creditHours }))
+      .then(() => hydrateAdminStore());
+  }
   return null;
 }
 
@@ -377,6 +387,8 @@ export function deleteSubject(code: string): string | null {
   if (state.sections.some((s) => s.subjectCode === code))
     return "Cannot delete: sections of this course exist.";
   commit({ ...state, subjects: state.subjects.filter((s) => s.code !== code) });
+  const existing = state.subjects.find((subject) => subject.code === code);
+  if (existing) void adminApi.deleteSubject(existing.id).then(() => hydrateAdminStore());
   return null;
 }
 
@@ -403,6 +415,9 @@ export function saveTerm(
       academicTerms: [...state.academicTerms, { id: nextId(state.academicTerms), ...input, name }],
     });
   }
+  const existing = state.academicTerms.find((term) => term.name === originalName);
+  const body = { semesterNo: Number(name.match(/\d+/)?.[0] ?? 1), startDate: input.startDate, endDate: input.endDate, isCurrent: input.isActive };
+  void (existing ? adminApi.updateSemester(existing.id, body) : adminApi.createSemester(body)).then(() => hydrateAdminStore());
   return null;
 }
 
@@ -410,6 +425,8 @@ export function deleteTerm(name: string): string | null {
   if (state.sections.some((s) => s.termName === name))
     return "Cannot delete: sections exist for this term.";
   commit({ ...state, academicTerms: state.academicTerms.filter((t) => t.name !== name) });
+  const existing = state.academicTerms.find((term) => term.name === name);
+  if (existing) void adminApi.deleteSemester(existing.id).then(() => hydrateAdminStore());
   return null;
 }
 

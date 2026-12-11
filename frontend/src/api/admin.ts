@@ -70,8 +70,8 @@ export const adminApi = {
   updateDatesheetEntry: (id: number, body: Record<string, unknown>) =>
     http.put<any>(`/api/datesheet/${id}`, body),
   deleteDatesheetEntry: (id: number) => http.delete(`/api/datesheet/${id}`),
-  publishDatesheet: () => http.post<any>("/api/datesheet/publish"),
-  retractDatesheet: () => http.post<any>("/api/datesheet/retract"),
+  publishDatesheet: (semesterId: number) => http.post<any>(`/api/semesters/${semesterId}/datesheet/publish`),
+  retractDatesheet: (semesterId: number) => http.post<any>(`/api/semesters/${semesterId}/datesheet/retract`),
 
   // CSV Transfer
   importCsv: (type: CsvDataType, file: File) => {
