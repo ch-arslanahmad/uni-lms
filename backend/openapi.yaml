@@ -1950,35 +1950,33 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
-    post:
-      tags: [FileRecords]
-      summary: Record a file attached to a submission
-      operationId: recordSubmissionFile
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FileRecordWrite"
-      responses:
-        "201":
-          description: File record created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FileRecord"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
 
   /api/files/{fileRecordId}:
     parameters:
       - $ref: "#/components/parameters/FileRecordId"
+    get:
+      tags: [FileRecords]
+      summary: Stream a private file through the backend
+      operationId: downloadFile
+      responses:
+        "200":
+          description: File bytes
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+            Content-Type:
+              schema:
+                type: string
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
     delete:
       tags: [FileRecords]
       summary: Delete a file record
@@ -1990,6 +1988,47 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+
+  /api/files:
+    post:
+      tags: [FileRecords]
+      summary: Upload a file for a typed parent
+      operationId: uploadFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, parentType, parentId]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: PDF, DOCX, CSV, Markdown, or plain text; maximum 2 MiB.
+                parentType:
+                  type: string
+                  enum: [submission, assessment_attempt, assessment_answer, assessment, learning_material]
+                parentId:
+                  type: integer
+                  format: int64
+      responses:
+        "201":
+          description: File record created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FileRecord"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/submissions/{submissionId}/grade:
     parameters:
@@ -2172,33 +2211,6 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
-    post:
-      tags: [FileRecords]
-      summary: Record a file attached to an assessment attempt
-      operationId: recordAttemptFile
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/FileRecordWrite"
-      responses:
-        "201":
-          description: Attempt file record created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/FileRecord"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
 
   /api/assessments/{assessmentId}:
     parameters:
