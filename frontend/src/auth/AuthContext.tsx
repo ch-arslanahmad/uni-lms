@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { getToken, http, setToken } from "../api/http";
+import { Skeleton } from "../components/ui/skeleton";
 import { hydrateAdminStore } from "../lib/adminStore";
 import { Role } from "../models";
 
@@ -118,8 +119,18 @@ export function useRequireRole(role: Role): ReactNode {
   const location = useLocation();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
-        Loading session...
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-8 w-48" />
+          <Skeleton className="h-9 w-28 rounded-full" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+        </div>
+        <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
   }

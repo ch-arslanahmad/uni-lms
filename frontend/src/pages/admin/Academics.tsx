@@ -83,7 +83,7 @@ export default function Academics() {
   };
 
   const matchesSearch = (...values: string[]) =>
-    values.some((v) => v.toLowerCase().includes(search.toLowerCase()));
+    values.some((v) => String(v ?? "").toLowerCase().includes(search.toLowerCase()));
 
   // Filtered Master Course Catalog
   const catalogData = useMemo(() => {
