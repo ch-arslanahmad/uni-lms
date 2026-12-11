@@ -13,8 +13,8 @@ export function ProfileMenu({ fallbackName = "User" }: ProfileMenuProps) {
 
   const displayName = user?.fullName || fallbackName;
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout().catch(() => undefined);
     navigate("/login", { replace: true });
   }
 

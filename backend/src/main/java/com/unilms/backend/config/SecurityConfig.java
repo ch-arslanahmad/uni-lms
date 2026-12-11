@@ -98,6 +98,8 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/auth/login")
                     .permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/auth/logout")
+                    .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/datesheet")
                     .permitAll()
                     .requestMatchers("/", "/health")

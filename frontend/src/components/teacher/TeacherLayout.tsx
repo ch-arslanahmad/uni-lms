@@ -1,10 +1,8 @@
-import { GraduationCap, UserRound } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { Link, NavLink, Outlet } from "react-router-dom";
-import Footer from "../Footer";
-import { Badge } from "../ui/badge";
+import { useEffect, useState } from "react";
+import { Outlet } from "react-router-dom";
+import { AppShell } from "../AppShell";
 import { LoadingState, ErrorState } from "../AsyncStates";
-import { useAuth, useRequireRole } from "../../auth/AuthContext";
+import { useRequireRole } from "../../auth/AuthContext";
 import { Role } from "../../models";
 import {
   useApiQuery,
@@ -47,7 +45,6 @@ export interface TeacherContext {
   setResultStates: React.Dispatch<React.SetStateAction<SectionResultState[]>>;
 }
 function TeacherLayout() {
-  const { user } = useAuth();
   const guard = useRequireRole(Role.teacher);
   const snapshot = useApiQuery(loadTeacherSnapshot);
 
@@ -79,55 +76,13 @@ function TeacherLayout() {
     setResultStates(data.resultStates);
   }, [snapshot.data]);
 
-  const pendingGrading = useMemo(() => submissions.filter((s) => s.status === "submitted").length, [submissions]);
-  const pendingQuestions = useMemo(() => questions.filter((q) => q.status === "open" && !q.answer).length, [questions]);
-
   if (guard) return <>{guard}</>;
   if (snapshot.error) return <ErrorState message={snapshot.error} onRetry={snapshot.retry} />;
   if (snapshot.loading || !snapshot.data) return <LoadingState label="Loading teacher workspace…" />;
 
-  const nav = [
-    { label: "Dashboard", to: "/teacher", end: true, badge: 0 },
-    { label: "My classes", to: "/teacher/classes", end: false, badge: 0 },
-    { label: "Grading", to: "/teacher/grading", end: false, badge: pendingGrading },
-    { label: "Questions", to: "/teacher/questions", end: false, badge: pendingQuestions },
-    { label: "Timetable", to: "/teacher/timetable", end: false, badge: 0 },
-  ];
-
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/85 backdrop-blur">
-        <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link to="/teacher" className="flex items-center gap-2 font-bold">
-              <GraduationCap className="size-5 text-blue-500" />
-              Uni LMS
-            </Link>
-            <ul className="flex items-center gap-1">
-              {nav.map(({ label, to, end, badge }) => (
-                <li key={to}>
-                  <NavLink
-                    to={to}
-                    end={end}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                        isActive ? "bg-blue-500/10 text-blue-600" : "text-muted-foreground hover:bg-slate-100"
-                      }`
-                    }
-                  >
-                    {label}
-                    {badge > 0 && <Badge className="rounded-full bg-blue-500 text-white hover:bg-blue-500">{badge}</Badge>}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="hidden items-center gap-2 text-sm font-medium sm:flex"><UserRound className="size-4 text-muted-foreground" />{user?.fullName ?? "Teacher"}</div>
-        </nav>
-      </header>
-      <main className="flex-1">
-        <Outlet
-          context={{
+    <AppShell>
+      <Outlet context={{
             assessments, setAssessments,
             submissions, setSubmissions,
             questions, setQuestions,
@@ -139,11 +94,8 @@ function TeacherLayout() {
             assessmentAnswers, setAssessmentAnswers,
             categories, setCategories,
             resultStates, setResultStates,
-          } satisfies TeacherContext}
-        />
-      </main>
-      <Footer />
-    </div>
+      } satisfies TeacherContext} />
+    </AppShell>
   );
 }
 

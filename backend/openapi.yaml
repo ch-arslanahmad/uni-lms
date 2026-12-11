@@ -109,6 +109,17 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      summary: Log out and clear the authentication cookie
+      operationId: logout
+      responses:
+        "204":
+          description: Authentication cookie cleared
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /api/departments:
     get:
       tags: [Departments]

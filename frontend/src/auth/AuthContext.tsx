@@ -41,7 +41,7 @@ interface AuthValue {
   user: AuthUser | null;
   loading: boolean;
   login: (login: string, password: string) => Promise<AuthUser>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -89,8 +89,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void hydrateAdminStore();
         return normalized;
       },
-      logout: () => {
-        setUser(null);
+      logout: async () => {
+        try {
+          await http.post<void>("/api/auth/logout");
+        } finally {
+          setUser(null);
+          localStorage.removeItem("uni-lms.token");
+        }
       },
     }),
     [user, loading],

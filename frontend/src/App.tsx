@@ -1,4 +1,4 @@
-import { Link, RouterProvider, createBrowserRouter } from "react-router-dom";
+import { RouterProvider, createBrowserRouter } from "react-router-dom";
 import { TooltipProvider } from "./components/ui/tooltip";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import UsersPage from "./pages/admin/UsersPage";
@@ -38,6 +38,7 @@ import SubmissionDetailPage from "./pages/teacher/SubmissionDetailPage";
 import QuestionsPage from "./pages/teacher/QuestionsPage";
 import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import AdminLayout from "./components/AdminLayout";
+import { AppShell } from "./components/AppShell";
 
 // Same UsersPage as the other branches, backed by the live admin store so
 // CSV imports appear without duplicating the users list in App.
@@ -57,15 +58,7 @@ function AdminUsersRoute() {
 // The published datesheet is also readable without entering a role area.
 function PublicDatesheetRoute() {
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <Link to="/login" className="font-bold">Uni LMS</Link>
-          <Link to="/login" className="text-sm text-blue-600 hover:underline">Sign in</Link>
-        </div>
-      </header>
-      <DatesheetPage standalone />
-    </div>
+    <AppShell className="bg-slate-50"><DatesheetPage standalone /></AppShell>
   );
 }
 

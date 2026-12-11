@@ -127,4 +127,21 @@ public class AuthDelegate implements AuthApiDelegate {
 
         return ResponseEntity.ok(dtoMapper.toDto(user));
     }
+
+    @Override
+    public ResponseEntity<Void> logout() {
+        ResponseCookie cookie = ResponseCookie.from(
+            com.unilms.backend.config.security.CookieBearerTokenResolver.COOKIE_NAME,
+            ""
+        )
+            .httpOnly(true)
+            .secure(cookieSecure)
+            .path("/")
+            .sameSite("Lax")
+            .maxAge(Duration.ZERO)
+            .build();
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, cookie.toString())
+            .build();
+    }
 }
