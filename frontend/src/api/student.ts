@@ -33,21 +33,28 @@ export interface StudentRequirement {
   isRequired: boolean;
 }
 
+export interface StudentSection { sectionId: number; subjectCode?: string | null; subjectTitle?: string | null; sectionCode: string; termName?: string | null; }
+export interface StudentAssessment { assessmentId: number; sectionId: number; title: string; opensAt: string; closesAt?: string | null; maxMarks: number; }
+export interface StudentCourseEvent { eventId: number; sectionId: number; title: string; startAt: string; endAt: string; }
+export interface StudentResultCourse { sectionId: number; sectionCode: string; subjectCode?: string | null; subjectTitle?: string | null; semesterId: number; semesterNo?: number | null; termName?: string | null; creditHours: number; coursePercent: number; gradeLetter: string; gradePoints: number; final: boolean; resultsPublishedAt?: string | null; }
+export interface StudentResultSemester { semesterId: number; semesterNo?: number | null; termName?: string | null; totalCredits: number; totalQualityPoints: number; semesterGpa: number; }
+export interface StudentResults { studentId: number; fullName: string; totalCredits: number; totalQualityPoints: number; cgpa: number; courses: StudentResultCourse[]; semesters: StudentResultSemester[]; }
+
 export const studentApi = {
   // Sections & Schedule
-  listSections: () => http.get<any[]>("/api/sections"),
+  listSections: () => http.get<StudentSection[]>("/api/sections"),
   listTimetable: () => http.get<any[]>("/api/timetable"),
   listDatesheet: () => http.get<any[]>("/api/datesheet"),
 
   // Section content
   listAnnouncements: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/announcements`),
   listMaterials: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/materials`),
-  listEvents: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/events`),
+  listEvents: (sectionId: number) => http.get<StudentCourseEvent[]>(`/api/sections/${sectionId}/events`),
   listAssignments: (sectionId: number) => http.get<StudentAssignment[]>(`/api/sections/${sectionId}/assignments`),
   getAssignment: (assignmentId: number) => http.get<StudentAssignment>(`/api/assignments/${assignmentId}`),
   listAssignmentRequirements: (assignmentId: number) =>
     http.get<StudentRequirement[]>(`/api/assignments/${assignmentId}/requirements`),
-  listAssessments: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/assessments`),
+  listAssessments: (sectionId: number) => http.get<StudentAssessment[]>(`/api/sections/${sectionId}/assessments`),
 
   // Questions
   listQuestions: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/questions`),
@@ -72,5 +79,5 @@ export const studentApi = {
   submitAttempt: (attemptId: number) => http.post<any>(`/api/attempts/${attemptId}/submit`),
 
   // Results
-  getResults: (studentId: number) => http.get<any>(`/api/reports/students/${studentId}/results`),
+  getResults: (studentId: number) => http.get<StudentResults>(`/api/reports/students/${studentId}/results`),
 };
