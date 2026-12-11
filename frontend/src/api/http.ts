@@ -23,6 +23,29 @@ export function setToken(token: string | null): void {
   }
 }
 
+function friendlyStatusMessage(status: number): string {
+  switch (status) {
+    case 400:
+      return "Please check your input and try again.";
+    case 401:
+      return "Your session has expired or your credentials are incorrect.";
+    case 403:
+      return "You don't have permission to perform this action.";
+    case 404:
+      return "The requested item could not be found.";
+    case 409:
+      return "This conflicts with an existing record.";
+    case 502:
+    case 503:
+    case 504:
+      return "The server is temporarily unavailable. Please try again in a moment.";
+    default:
+      return status >= 500
+        ? "Something went wrong on our end. Please try again."
+        : "Something went wrong. Please try again.";
+  }
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers = new Headers(init.headers);
@@ -36,21 +59,26 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(path, {
-    ...init,
-    headers,
-    credentials: "include",
-  });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...init,
+      headers,
+      credentials: "include",
+    });
+  } catch {
+    throw new ApiError(0, "Unable to connect to the server. Please check your connection.");
+  }
 
   if (!res.ok) {
-    let message = res.statusText || `HTTP ${res.status}`;
+    let message = friendlyStatusMessage(res.status);
     let code: string | undefined;
     try {
       const err = await res.json();
-      if (err?.message) message = err.message;
+      if (err?.message && typeof err.message === "string") message = err.message;
       if (err?.code) code = err.code;
     } catch {
-      // ignore non-JSON error bodies
+      // keep friendlyStatusMessage for non-JSON responses (e.g. 502 Bad Gateway)
     }
     throw new ApiError(res.status, message, code);
   }
