@@ -1,31 +1,31 @@
 import { useRef, type ChangeEvent, type ReactNode } from "react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "./ui/card";
 import { Button } from "./ui/button";
-import { Upload, Download, CheckCircle2 } from "lucide-react";
+import { Upload, Download } from "lucide-react";
 import type { DataOption } from "../mock/csvTemplates";
 
 export interface UploadBoxProps {
   activeOption: DataOption;
   selectedFile: File | null;
-  uploadStatus: "idle" | "success" | "error";
   onFileChange: (file: File | null) => void;
   onRunIngest: () => void;
   onDownloadTemplate: (option: DataOption) => void;
-  /** Parse/validation preview rendered under the drop zone. */
+  /** CSV preview and server validation feedback rendered under the drop zone. */
   preview?: ReactNode;
-  /** Whether ingest may run (file parsed and every row valid). */
+  /** Whether ingest may run (a file is parsed and basic local checks pass). */
   canIngest?: boolean;
+  isUploading?: boolean;
 }
 
 export function UploadBox({
   activeOption,
   selectedFile,
-  uploadStatus,
   onFileChange,
   onRunIngest,
   onDownloadTemplate,
   preview,
   canIngest,
+  isUploading = false,
 }: UploadBoxProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -69,13 +69,6 @@ export function UploadBox({
           </div>
         </div>
 
-        {uploadStatus === "success" && (
-          <div className="flex items-center gap-2 p-3 text-xs bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 rounded-md">
-            <CheckCircle2 size={16} />
-            <span>All rows valid — import applied to the local mock data (backend transaction arrives in Phase 2).</span>
-          </div>
-        )}
-
         {preview}
 
         <div className="flex items-center justify-between pt-1">
@@ -90,10 +83,10 @@ export function UploadBox({
 
           <Button
             size="sm"
-            disabled={!(canIngest ?? !!selectedFile)}
+            disabled={isUploading || !(canIngest ?? !!selectedFile)}
             onClick={onRunIngest}
           >
-            Run Bulk Ingest
+            {isUploading ? "Importing…" : "Run Bulk Ingest"}
           </Button>
         </div>
       </div>

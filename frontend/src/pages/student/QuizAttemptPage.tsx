@@ -33,6 +33,7 @@ import {
   type StudentAssessmentQuestion,
   type QuizAnswerValue,
 } from "../../api";
+import { studentApi } from "../../api/student";
 import { availabilityStatus } from "../../mock/student";
 
 function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
@@ -46,6 +47,11 @@ function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
   const [activeIndex, setActiveIndex] = useState(0);
+  const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
+  const answersRef = useRef<Record<number, QuizAnswerValue>>({});
+  const savedAnswers = useRef<Record<number, QuizAnswerValue>>({});
+  const saveTimers = useRef<Record<number, number>>({});
+  const saveQueues = useRef<Record<number, Promise<void>>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -67,12 +73,23 @@ function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
         setError("This assessment attempt has already been submitted.");
         return;
       }
-      if (loadedAttempt) {
-        setAttempt(loadedAttempt);
-        return;
+      const activeAttempt = loadedAttempt ?? await studentQuizApi.createAttempt(assessmentId);
+      const storedAnswers = await studentApi.listAnswers(activeAttempt.assessmentAttemptId) as Array<{
+        assessmentQuestionId: number;
+        assessmentOptionId?: number | null;
+        textAnswer?: string | null;
+      }>;
+      const restored: Record<number, QuizAnswerValue> = {};
+      for (const answer of storedAnswers) {
+        if (answer.assessmentOptionId != null) restored[answer.assessmentQuestionId] = answer.assessmentOptionId;
+        else if (answer.textAnswer != null) restored[answer.assessmentQuestionId] = answer.textAnswer;
       }
-      const createdAttempt = await studentQuizApi.createAttempt(assessmentId);
-      if (!cancelled) setAttempt(createdAttempt);
+      if (!cancelled) {
+        answersRef.current = restored;
+        savedAnswers.current = restored;
+        setAnswers(restored);
+        setAttempt(activeAttempt);
+      }
     }).catch((reason: unknown) => {
       if (!cancelled) setError(reason instanceof Error ? reason.message : "Unable to load the assessment attempt.");
     }).finally(() => {
@@ -81,23 +98,64 @@ function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
     return () => { cancelled = true; };
   }, [assessmentId]);
 
-  const setAnswer = (questionId: number, value: QuizAnswerValue) => {
+  const setAnswer = useCallback((questionId: number, value: QuizAnswerValue) => {
+    answersRef.current = { ...answersRef.current, [questionId]: value };
     setAnswers((previous) => ({ ...previous, [questionId]: value }));
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!attempt || attempt.submittedAt) return;
+    for (const [questionIdText, value] of Object.entries(answers)) {
+      const questionId = Number(questionIdText);
+      if (savedAnswers.current[questionId] === value) continue;
+      window.clearTimeout(saveTimers.current[questionId]);
+      setSaveState("saving");
+      saveTimers.current[questionId] = window.setTimeout(() => {
+        delete saveTimers.current[questionId];
+        const previousSave = saveQueues.current[questionId] ?? Promise.resolve();
+        saveQueues.current[questionId] = previousSave.then(async () => {
+          const latestValue = answersRef.current[questionId];
+          const questionOptions = options[questionId] ?? [];
+          const answer = questionOptions.length > 0
+            ? { assessmentOptionId: Number(latestValue) }
+            : { textAnswer: String(latestValue ?? "") };
+          await studentQuizApi.saveAnswer(attempt.assessmentAttemptId, questionId, answer);
+          savedAnswers.current[questionId] = latestValue;
+          setError(undefined);
+        }).then(() => {
+          const allCurrentAnswersSaved = Object.entries(answersRef.current).every(
+            ([id, currentValue]) => savedAnswers.current[Number(id)] === currentValue,
+          );
+          if (Object.keys(saveTimers.current).length === 0 && allCurrentAnswersSaved) setSaveState("saved");
+        }).catch((reason: unknown) => {
+          setSaveState("error");
+          setError(reason instanceof Error ? `Answer could not be saved: ${reason.message}` : "Answer could not be saved.");
+        });
+      }, 500);
+    }
+    return () => {
+      Object.values(saveTimers.current).forEach(window.clearTimeout);
+      saveTimers.current = {};
+    };
+  }, [answers, attempt, options]);
 
   const submitAttempt = async () => {
     if (!attempt || submitting) return;
     setSubmitting(true);
     setError(undefined);
     try {
+      Object.values(saveTimers.current).forEach(window.clearTimeout);
+      saveTimers.current = {};
+      await Promise.all(Object.values(saveQueues.current));
       for (const question of questions) {
         const value = answers[question.assessmentQuestionId];
-        if (value === undefined || value === "") continue;
+        if (value === undefined) continue;
         const questionOptions = options[question.assessmentQuestionId] ?? [];
         const answer = questionOptions.length > 0
           ? { assessmentOptionId: Number(value) }
           : { textAnswer: String(value) };
         await studentQuizApi.saveAnswer(attempt.assessmentAttemptId, question.assessmentQuestionId, answer);
+        savedAnswers.current[question.assessmentQuestionId] = value;
       }
       await studentQuizApi.submitAttempt(attempt.assessmentAttemptId);
       navigate(`/student/quizzes/${assessmentId}`, { replace: true });
@@ -129,7 +187,10 @@ function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
       <Card>
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle>Assessment questions</CardTitle>
-          <span className="text-sm text-muted-foreground">Answered {answeredCount} of {questions.length}</span>
+          <span className="text-sm text-muted-foreground">
+            {saveState === "saving" ? "Saving answers…" : saveState === "error" ? "Some answers are not saved" : "Answers saved"}
+            {" · "}Answered {answeredCount} of {questions.length}
+          </span>
         </CardHeader>
         <CardContent className="space-y-4">
           {question ? (

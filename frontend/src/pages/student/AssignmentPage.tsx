@@ -1,71 +1,22 @@
 import { useEffect, useState } from "react";
 import { Clock, MessageCircleQuestion } from "lucide-react";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { SubmissionFileUpload } from "../../components/student/SubmissionFileUpload";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { QuestionThreadCard } from "../../components/student/QuestionThreadCard";
 import type { StudentQuestionsContext } from "../../components/student/StudentLayout";
-import {
-  activityLabel,
-  activityPath,
-  allActivities,
-  availabilityStatus,
-  findActivity,
-  offerings,
-  requiresPhysicalActivity,
-  requiresStudentUpload,
-  requiresViva,
-  type Activity,
-  type QuestionVisibility,
-} from "../../mock/student";
-import { areResultsPublished, fileToSubmissionFile, type SubmissionFile } from "../../api";
+import { availabilityStatus, type QuestionVisibility } from "../../mock/student";
+import { fileToSubmissionFile, type SubmissionFile } from "../../api";
 import { studentApi } from "../../api/student";
-
-function ActivityBar({ activity }: { activity?: Activity }) {
-  const navigate = useNavigate();
-  const all = allActivities();
-  const index = activity ? all.findIndex((a) => a.id === activity.id) : -1;
-  const prev = all[index - 1];
-  const next = all[index + 1];
-  const to = (a: Activity) => activityPath(a);
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3">
-      <Link to={prev ? to(prev) : "#"}>
-        <Button variant="outline" size="sm" disabled={!prev}>Prev Section</Button>
-      </Link>
-      <Select
-        value={activity?.id}
-        onValueChange={(v) => {
-          const selected = all.find((a) => a.id === v);
-          if (selected) navigate(to(selected));
-        }}
-      >
-        <SelectTrigger className="w-64">
-          <SelectValue placeholder="Jump to..." />
-        </SelectTrigger>
-        <SelectContent>
-          {all.map((a) => (
-            <SelectItem key={a.id} value={a.id}>{a.title}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Link to={next ? to(next) : "#"}>
-        <Button variant="outline" size="sm" disabled={!next}>Next Activity</Button>
-      </Link>
-    </div>
-  );
-}
 
 function AssignmentPage() {
   const { assignmentId } = useParams();
   const [params] = useSearchParams();
   const { questions, saveQuestion } = useOutletContext<StudentQuestionsContext>();
-  const mockActivity = findActivity(assignmentId);
   const numericAssignmentId = assignmentId && /^\d+$/.test(assignmentId) ? Number(assignmentId) : null;
   const [backendAssignment, setBackendAssignment] = useState<Awaited<ReturnType<typeof studentApi.getAssignment>> | null>(null);
   const [backendSubmission, setBackendSubmission] = useState<Awaited<ReturnType<typeof studentApi.listAssignmentSubmissions>>[number] | null>(null);
@@ -73,7 +24,7 @@ function AssignmentPage() {
   const [backendError, setBackendError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(mockActivity?.submitted ?? false);
+  const [submitted, setSubmitted] = useState(false);
   const [fileName, setFileName] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<SubmissionFile | null>(null);
@@ -94,11 +45,24 @@ function AssignmentPage() {
       studentApi.getAssignment(numericAssignmentId),
       studentApi.listAssignmentSubmissions(numericAssignmentId),
     ])
-      .then(([assignment, submissions]) => {
+      .then(async ([assignment, submissions]) => {
         if (!active) return;
+        const submission = submissions[0] ?? null;
+        const files = submission ? await studentApi.listSubmissionFiles(submission.submissionId) : [];
         setBackendAssignment(assignment);
-        setBackendSubmission(submissions[0] ?? null);
-        setSubmitted(Boolean(submissions[0]));
+        setBackendSubmission(submission);
+        setSubmitted(Boolean(submission && files.length > 0));
+        const uploaded = files[0];
+        if (uploaded) {
+          setFileName(uploaded.originalName);
+          setUploadedFile({
+            fileRecordId: uploaded.fileRecordId,
+            name: uploaded.originalName,
+            mimeType: uploaded.mimeType,
+            size: uploaded.byteSize,
+            url: `/api/files/${uploaded.fileRecordId}`,
+          });
+        }
       })
       .catch((reason: unknown) => {
         if (!active) return;
@@ -116,27 +80,20 @@ function AssignmentPage() {
   if (backendError) {
     return <div className="mx-auto max-w-7xl px-4 py-8 text-destructive">{backendError}</div>;
   }
-  const displayedActivity: Activity | undefined = backendAssignment
-    ? {
-      id: String(backendAssignment.assignmentId),
-      itemType: "assignment" as const,
-      title: backendAssignment.title,
-      opened: backendAssignment.opensAt.slice(0, 10),
-      due: backendAssignment.deadline.slice(0, 10),
-      submitted: Boolean(backendSubmission),
-      max: backendAssignment.maxMarks,
-      submissionMode: "upload" as const,
-    } as Activity
-    : mockActivity;
-  if (!displayedActivity) {
+  if (!backendAssignment) {
     return <div className="mx-auto max-w-7xl px-4 py-8">Activity not found.</div>;
   }
-  const activity = displayedActivity;
-  const offering = offerings.find((o) => o.weeks.some((w) => w.activities.some((a) => a.id === activity.id)));
-  const graded = activity.graded ?? false;
-  const showGrade = graded && areResultsPublished(offering?.sectionId);
-  const canUpload = requiresStudentUpload(activity);
-  const isPhysical = requiresPhysicalActivity(activity);
+  const activity = {
+    id: String(backendAssignment.assignmentId),
+    title: backendAssignment.title,
+    opened: backendAssignment.opensAt.slice(0, 10),
+    due: backendAssignment.deadline.slice(0, 10),
+    max: backendAssignment.maxMarks,
+  };
+  const graded = false;
+  const showGrade = false;
+  const canUpload = true;
+  const isPhysical = false;
   const dueTone = graded || submitted
     ? "text-emerald-600"
     : activity.due < "2026-11-22"
@@ -152,7 +109,7 @@ function AssignmentPage() {
         ? `Due soon - ${activity.due}`
         : `Due ${activity.due}`;
   const eventQuestions = questions.filter((q) => q.contextTo === `/student/assignments/${activity.id}`);
-  const availability = availabilityStatus(activity.opened, activity.closed ?? activity.due);
+  const availability = availabilityStatus(activity.opened, activity.due);
   const locked = availability === "upcoming";
   const closed = availability === "closed";
 
@@ -160,8 +117,8 @@ function AssignmentPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[
         { label: "My courses", to: "/student/courses" },
-        { label: offering?.code ?? "Course", to: offering ? `/student/courses/${offering.offeringId}` : undefined },
-        { label: activityLabel(activity) },
+        { label: "Course", to: `/student/courses/${backendAssignment?.sectionId}` },
+        { label: "Assignment" },
       ]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -172,13 +129,13 @@ function AssignmentPage() {
           <p className={`mt-1 flex items-center gap-1 text-sm font-medium ${dueTone}`}>
             <Clock className="size-4" /> {dueLabel}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">Type: {activityLabel(activity)}</p>
+          <p className="mt-1 text-xs text-muted-foreground">Assignment</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => { setExtensionMode(false); setAskOpen((v) => !v); setTimeout(() => document.getElementById("question-thread-note")?.focus(), 0); }}>
             <MessageCircleQuestion className="size-4" /> Ask teacher
           </Button>
-          {!graded && activity.itemType === "assignment" && (
+          {!graded && (
             <Button variant="outline" size="sm" onClick={() => { setExtensionMode(true); setAskOpen(true); setNoteDraft((d) => d || "Extension request: Reason - \nNeeded until - \nWork completed so far - "); setTimeout(() => document.getElementById("question-thread-note")?.focus(), 0); }}>
               <Clock className="size-4" /> Request time
             </Button>
@@ -194,7 +151,7 @@ function AssignmentPage() {
           <CardContent className="text-sm text-muted-foreground">
             {locked
               ? `Details and submission become available on ${activity.opened}.`
-              : `The window closed on ${activity.closed ?? activity.due}. Ask your teacher if you need an extension.`}
+              : `The window closed on ${activity.due}. Ask your teacher if you need an extension.`}
           </CardContent>
         </Card>
       )}
@@ -225,37 +182,13 @@ function AssignmentPage() {
         </Card>
       )}
 
-      {showGrade && (
-        <Card>
-          <CardHeader><CardTitle>Feedback &amp; grading</CardTitle></CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            <p className="text-xl font-bold">{activity.score?.toFixed(2)} / {activity.max.toFixed(2)}</p>
-            <p>Graded on 2026-09-12 14:30</p>
-            <p>Good structure - ensure every claim is backed by your SQL output.</p>
-            <p>Graded by Imran Razzaq</p>
-          </CardContent>
-        </Card>
-      )}
+      {showGrade && <Card><CardHeader><CardTitle>Feedback &amp; grading</CardTitle></CardHeader><CardContent className="text-sm">Grade details are available on the Results page after publication.</CardContent></Card>}
 
       {!locked && (
         <Card>
           <CardHeader><CardTitle>Submission requirements</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             {canUpload && <p>Attachment upload required.</p>}
-            {activity.physical && (
-              <p>
-                {isPhysical ? "Physical submission" : "Viva venue"}: {activity.physical.timeWindow}, {activity.physical.room}.{" "}
-                {isPhysical ? "You can come any working day before and on the due date." : "Attend your viva at this venue."}
-              </p>
-            )}
-            {requiresViva(activity) && (
-              <p>
-                {activity.kind === "project"
-                  ? "Your project attempt requires a viva."
-                  : "This physical submission requires a viva."}{" "}
-                The teacher records the result before results are published.
-              </p>
-            )}
             {!canUpload && !isPhysical && <p>No online submission required.</p>}
           </CardContent>
         </Card>
@@ -286,17 +219,16 @@ function AssignmentPage() {
                   setActionError(null);
                   try {
                     const now = new Date().toISOString();
-                    const submission = await studentApi.submitAssignment(numericAssignmentId, {
-                      submissionMode: canUpload ? "upload" : "physical",
+                    const submission = backendSubmission ?? await studentApi.submitAssignment(numericAssignmentId, {
+                      submissionMode: "upload",
                       firstSubmittedAt: now,
                       submittedAt: now,
                     });
                     setBackendSubmission(submission);
+                    if (!selectedFile) throw new Error("Choose a supported file before submitting.");
+                    const uploaded = await fileToSubmissionFile(selectedFile, "submission", submission.submissionId);
+                    setUploadedFile(uploaded);
                     setSubmitted(true);
-                    if (selectedFile) {
-                      const uploaded = await fileToSubmissionFile(selectedFile, "submission", submission.submissionId);
-                      setUploadedFile(uploaded);
-                    }
                   } catch (reason: unknown) {
                     setActionError(reason instanceof Error ? reason.message : "Could not submit the assignment.");
                   } finally {
@@ -333,8 +265,8 @@ function AssignmentPage() {
               <TableRow><TableCell>Submission status</TableCell><TableCell>{submitted ? "Submitted for grading" : "No submissions have been made yet"}</TableCell></TableRow>
               <TableRow><TableCell>Grading status</TableCell><TableCell>{showGrade ? "Graded" : graded ? "Awaiting publication" : "Not graded"}</TableCell></TableRow>
               <TableRow><TableCell>Time remaining</TableCell><TableCell className={dueTone}>{dueLabel}</TableCell></TableRow>
-              <TableRow><TableCell>Last modified</TableCell><TableCell>{submitted ? "2026-11-21 09:15" : "-"}</TableCell></TableRow>
-              <TableRow><TableCell>Uploaded file</TableCell><TableCell>{submitted && fileName ? fileName : submitted && !canUpload ? "Physical submission" : "-"}</TableCell></TableRow>
+              <TableRow><TableCell>Last modified</TableCell><TableCell>{submitted && backendSubmission ? new Date(backendSubmission.submittedAt).toLocaleString() : "-"}</TableCell></TableRow>
+              <TableRow><TableCell>Uploaded file</TableCell><TableCell>{submitted && uploadedFile ? <a className="text-blue-600 hover:underline" href={uploadedFile.url}>{uploadedFile.name}</a> : "-"}</TableCell></TableRow>
               <TableRow><TableCell>Question for teacher</TableCell><TableCell>{savedNote || "No question submitted."}</TableCell></TableRow>
             </TableBody>
           </Table>
@@ -354,7 +286,6 @@ function AssignmentPage() {
         </DialogContent>
       </Dialog>
 
-      <ActivityBar activity={activity} />
     </div>
   );
 }

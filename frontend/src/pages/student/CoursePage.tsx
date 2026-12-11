@@ -1,67 +1,71 @@
-import { useState } from "react";
-import { MessageCircleQuestion } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { MessageCircleQuestion } from "lucide-react";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
-import { SimpleTable, type Column } from "../../components/SimpleTable";
 import { QuestionThreadCard } from "../../components/student/QuestionThreadCard";
 import type { StudentQuestionsContext } from "../../components/student/StudentLayout";
-import { activityLabel, activityPath, findOffering, grades, type GradeRow } from "../../mock/student";
-import { areResultsPublished } from "../../api";
-import { students } from "../../models";
-
-const gradeColumns: Column<GradeRow>[] = [
-  { key: "title", label: "Assessment" },
-  { key: "kind", label: "Type" },
-  { key: "raw", label: "Marks obtained" },
-  { key: "max", label: "Max marks" },
-  { key: "weight", label: "Weightage %", render: (r) => `${r.weight}%` },
-  { key: "raw", id: "weighted", label: "Weighted marks", render: (r) => ((r.raw / r.max) * r.weight).toFixed(2) },
-];
+import { ErrorState, LoadingState } from "../../components/AsyncStates";
+import { useApiQuery } from "../../api/client";
+import { studentApi } from "../../api/student";
+import { useAuth } from "../../auth/AuthContext";
 
 function CoursePage() {
   const { offeringId } = useParams();
+  const sectionId = offeringId && /^\d+$/.test(offeringId) ? Number(offeringId) : null;
   const [params] = useSearchParams();
   const { questions, saveQuestion } = useOutletContext<StudentQuestionsContext>();
-  const offering = findOffering(offeringId);
+  const { user } = useAuth();
   const view = params.get("view") ?? "course";
   const [askOpen, setAskOpen] = useState(params.get("ask") === "1");
   const [courseNote, setCourseNote] = useState("");
+  const course = useApiQuery(async () => {
+    if (sectionId === null) throw new Error("Course not found.");
+    const [section, announcements, materials, timetable, assignments, assessments, results] = await Promise.all([
+      studentApi.getSection(sectionId),
+      studentApi.listAnnouncements(sectionId),
+      studentApi.listMaterials(sectionId),
+      studentApi.listTimetable(),
+      studentApi.listAssignments(sectionId),
+      studentApi.listAssessments(sectionId),
+      studentApi.getResults(user!.id).catch(() => null),
+    ]);
+    return {
+      section,
+      announcements,
+      materials,
+      timetable: timetable.filter((slot) => slot.sectionId === sectionId),
+      assignments,
+      assessments,
+      grades: results?.courses.filter((row) => row.sectionId === sectionId) ?? [],
+    };
+  }, [sectionId, user?.id], sectionId !== null && Boolean(user));
 
-  if (!offering) {
-    return (
-      <div className="mx-auto max-w-7xl px-4 py-8">
-        <Card><CardContent className="py-12 text-center">Course not found.</CardContent></Card>
-      </div>
-    );
-  }
+  const gradeRows = useMemo(() => course.data?.grades ?? [], [course.data]);
+  const grade = gradeRows[0];
+  const toTime = (time: string) => time.slice(0, 5);
 
+  if (sectionId === null) return <ErrorState message="This course link is not valid. Open a course from My Courses." onRetry={() => {}} />;
+  if (course.loading) return <LoadingState label="Loading course information…" />;
+  if (course.error || !course.data) return <ErrorState message={course.error ?? "Course data could not be loaded."} onRetry={course.retry} />;
+
+  const { section, announcements, materials, timetable, assignments, assessments } = course.data;
+  const contextTo = `/student/courses/${sectionId}`;
   const tabs = [
-    { label: "Course", value: "course", to: `/student/courses/${offering.offeringId}` },
-    { label: "Participants", value: "participants", to: `/student/courses/${offering.offeringId}?view=participants` },
-    { label: "Grades", value: "grades", to: `/student/courses/${offering.offeringId}?view=grades` },
+    { label: "Course", value: "course", to: contextTo },
+    { label: "Grades", value: "grades", to: `${contextTo}?view=grades` },
   ];
-
-  const gradeRows = grades.filter((g) => g.offeringId === offering.offeringId);
-  const total = gradeRows.reduce((sum, r) => sum + (r.raw / r.max) * r.weight, 0);
-  const gpa = (total / 100) * 4;
-  const gradesPublished = areResultsPublished(offering.sectionId);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      <Breadcrumbs items={[
-        { label: "My courses", to: "/student/courses" },
-        { label: `${offering.code}-${offering.section}` },
-      ]} />
+      <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: `${section.subjectCode ?? "Course"} · ${section.sectionCode}` }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{offering.code} - {offering.title}</h1>
-          <p className="text-sm text-muted-foreground">{offering.section} - {offering.term}</p>
+          <h1 className="text-2xl font-bold">{section.subjectCode ?? "Course"} — {section.subjectTitle ?? "Course details"}</h1>
+          <p className="text-sm text-muted-foreground">{section.sectionCode} · {section.termName ?? "Term"} · {section.programCode ?? "Program"}</p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setAskOpen((v) => !v)}>
-          <MessageCircleQuestion className="size-4" /> Ask instructor
-        </Button>
+        <Button variant="outline" size="sm" onClick={() => setAskOpen((value) => !value)}><MessageCircleQuestion className="size-4" /> Ask instructor</Button>
       </div>
 
       <QuestionThreadCard
@@ -71,176 +75,61 @@ function CoursePage() {
         onNoteChange={setCourseNote}
         onCancel={() => setAskOpen(false)}
         onSend={(text, visibility) => {
-          saveQuestion({
-            contextType: "course",
-            contextLabel: `${offering.code}-${offering.section} - ${offering.title}`,
-            contextTo: `/student/courses/${offering.offeringId}`,
-            question: text,
-            visibility,
-          });
+          saveQuestion({ contextType: "course", contextLabel: `${section.subjectCode ?? "Course"} · ${section.sectionCode}`, contextTo, question: text, visibility });
           setCourseNote("");
         }}
-        questions={questions.filter((q) => q.contextTo === `/student/courses/${offering.offeringId}`)}
+        questions={questions.filter((question) => question.contextTo === contextTo)}
       />
 
       <nav className="flex flex-wrap gap-1 border-b">
-        {tabs.map((tab) => (
-          <Link key={tab.value} to={tab.to}>
-            <Button variant={view === tab.value ? "default" : "ghost"} size="sm">
-              {tab.label}
-            </Button>
-          </Link>
-        ))}
+        {tabs.map((tab) => <Link key={tab.value} to={tab.to}><Button variant={view === tab.value ? "default" : "ghost"} size="sm">{tab.label}</Button></Link>)}
       </nav>
 
-      {view === "participants" ? (
-        <Card>
-          <CardHeader><CardTitle>Participants</CardTitle></CardHeader>
-          <CardContent>
-            <SimpleTable
-              columns={[
-                { key: "name", label: "Name" },
-                { key: "email", label: "Email" },
-                { key: "section", label: "Section" },
-              ]}
-              data={students.slice(0, 6)}
-              searchable
-              searchKeys={["name", "email"]}
-            />
-          </CardContent>
-        </Card>
-      ) : view === "grades" ? (
-        !gradesPublished ? (
-          <Card>
-            <CardHeader><CardTitle>Grades not published</CardTitle></CardHeader>
-            <CardContent className="text-sm text-muted-foreground">
-              Your marks and feedback appear here after the teacher publishes results for this section.
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Card><CardHeader><CardTitle className="text-sm">Weighted total</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{total.toFixed(2)}%</CardContent></Card>
-              <Card><CardHeader><CardTitle className="text-sm">GPA contribution</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{gpa.toFixed(2)}</CardContent></Card>
-              <Card><CardHeader><CardTitle className="text-sm">Credit hours</CardTitle></CardHeader><CardContent className="text-2xl font-bold">4</CardContent></Card>
-            </div>
-            <Card>
-              <CardHeader><CardTitle>Assessment breakdown</CardTitle></CardHeader>
-              <CardContent>
-                <SimpleTable columns={gradeColumns} data={gradeRows} searchable={false} searchKeys={["title"]} />
-                <p className="mt-3 text-xs text-muted-foreground">
-                  Weighted marks = (obtained / max) x weightage. GPA contribution = weighted total / 25.
-                </p>
-              </CardContent>
-            </Card>
+      {view === "grades" ? (
+        grade ? (
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Card><CardHeader><CardTitle className="text-sm">Course result</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.coursePercent.toFixed(2)}%</CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-sm">Grade</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.gradeLetter}</CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-sm">Grade points</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.gradePoints.toFixed(2)}</CardContent></Card>
           </div>
-        )
+        ) : <Card><CardHeader><CardTitle>Results not published</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">Grades for this course appear after the section results are published.</CardContent></Card>
       ) : (
-        <>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>Announcements</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {offering.announcements.map((a) => (
-                  <div key={a.title} className="border-b pb-2 last:border-0">
-                    <p className="text-sm font-medium">{a.title}</p>
-                    <p className="text-xs text-muted-foreground">{a.date}</p>
-                    <p className="text-sm">{a.body}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-            <div className="space-y-4">
-              <Card>
-                <CardHeader><CardTitle>Course Objective</CardTitle></CardHeader>
-                <CardContent className="text-sm">{offering.objective}</CardContent>
-              </Card>
-              <Card>
-                <CardHeader><CardTitle>Time Table</CardTitle></CardHeader>
-                <CardContent className="text-sm">
-                  {offering.timetable ? (
-                    <ul className="space-y-1">
-                      {offering.timetable.split(" · ").map((slot) => (
-                        <li key={slot}>{slot}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-muted-foreground">No schedule set yet.</p>
-                  )}
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-
+        <div className="grid gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader><CardTitle>Course Outline & Material</CardTitle></CardHeader>
-            <CardContent className="flex flex-wrap gap-3">
-              {offering.materials.map((m) => (
-                <a
-                  key={m.name}
-                  href={`data:text/plain;charset=utf-8,${encodeURIComponent(`${m.name}\nMock file for ${offering.code}`)}`}
-                  download={m.name}
-                  className="rounded-lg border px-3 py-2 text-sm hover:bg-muted"
-                >
-                  {m.name} <span className="text-muted-foreground">({m.size})</span>
-                </a>
-              ))}
+            <CardHeader><CardTitle>Announcements</CardTitle></CardHeader>
+            <CardContent className="space-y-4">
+              {announcements.length === 0 ? <p className="text-sm text-muted-foreground">No announcements yet.</p> : announcements.map((item) => <article key={item.announcementId} className="border-b pb-3 last:border-0"><h2 className="font-medium">{item.title}</h2><p className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleString()}</p><p className="mt-1 whitespace-pre-wrap text-sm">{item.body}</p></article>)}
             </CardContent>
           </Card>
-
-          <div>
-            <h2 className="mb-3 text-lg font-bold">Weekly sections</h2>
-            <div className="space-y-2">
-              {offering.weeks.map((week) => (
-                <details
-                  key={week.range}
-                  open={week.current}
-                  className={`rounded-lg border px-4 py-3 ${week.current ? "border-blue-300 bg-blue-500/5" : ""}`}
-                >
-                  <summary className="cursor-pointer font-medium">
-                    {week.range} {week.current && <span className="ml-2 rounded bg-blue-500 px-2 py-0.5 text-xs text-white">Current week</span>}
-                  </summary>
-                  <div className="mt-3 space-y-2">
-                    {week.activities.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No activities this week.</p>
-                    ) : week.activities.map((a) => {
-                      const to = activityPath(a);
-                      const hasResponse = questions.some((q) => q.contextTo === to && q.answer && !q.readAt);
-                      const tone = a.submitted
-                        ? "text-emerald-600"
-                        : a.due < "2026-11-22"
-                          ? "text-red-600"
-                          : a.due <= "2026-11-24"
-                            ? "text-amber-600"
-                            : "text-muted-foreground";
-                      const status = a.submitted ? "Submitted" : a.due < "2026-11-22" ? "Past due" : "Open";
-                      return (
-                        <Link
-                          key={a.id}
-                          to={to}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm hover:bg-muted/50"
-                        >
-                          <div>
-                            <p className="font-medium">{a.title}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {activityLabel(a)} - Opened {a.opened} - Due {a.due}{a.closed ? ` - Closes ${a.closed}` : ""}
-                            </p>
-                            {hasResponse && (
-                              <p className="mt-0.5 flex items-center gap-1 text-xs text-blue-600">
-                                <span className="size-1.5 rounded-full bg-blue-500" /> Response received
-                              </p>
-                            )}
-                          </div>
-                          <span className={`text-xs font-medium ${tone}`}>{status}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </details>
-              ))}
-            </div>
-          </div>
-        </>
+          <Card>
+            <CardHeader><CardTitle>Class timetable</CardTitle></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {timetable.length === 0 ? <p className="text-muted-foreground">No timetable slots are scheduled for this section.</p> : timetable.map((slot) => <p key={slot.slotId}>{slot.dayOfWeek} · {toTime(slot.startTime)}–{toTime(slot.endTime)} · {slot.room ?? "Room not set"}</p>)}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Assignments</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {assignments.length === 0 ? <p className="text-sm text-muted-foreground">No assignments yet.</p> : assignments.map((item) => <Link key={item.assignmentId} to={`/student/assignments/${item.assignmentId}`} className="block rounded-lg border p-3 hover:bg-muted/50"><p className="font-medium">{item.title}</p><p className="text-xs text-muted-foreground">Due {new Date(item.deadline).toLocaleString()} · {item.maxMarks} marks</p></Link>)}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Assessments</CardTitle></CardHeader>
+            <CardContent className="space-y-2">
+              {assessments.length === 0 ? <p className="text-sm text-muted-foreground">No assessments yet.</p> : assessments.map((item) => <Link key={item.assessmentId} to={`/student/quizzes/${item.assessmentId}`} className="block rounded-lg border p-3 hover:bg-muted/50"><p className="font-medium">{item.title}</p><p className="text-xs capitalize text-muted-foreground">{item.kind} · {item.mode} · due {new Date(item.deadline).toLocaleString()}</p></Link>)}
+            </CardContent>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader><CardTitle>Course materials</CardTitle></CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              {materials.length === 0 ? <p className="text-sm text-muted-foreground">No course materials yet.</p> : materials.map((item) => item.fileId
+                ? <a key={item.materialId} href={`/api/files/${item.fileId}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-muted">{item.name} · Download</a>
+                : item.externalUrl
+                  ? <a key={item.materialId} href={item.externalUrl} target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 text-sm hover:bg-muted">{item.name} · Open link</a>
+                  : <span key={item.materialId} className="rounded-lg border px-3 py-2 text-sm">{item.name}</span>)}
+            </CardContent>
+          </Card>
+        </div>
       )}
     </div>
   );

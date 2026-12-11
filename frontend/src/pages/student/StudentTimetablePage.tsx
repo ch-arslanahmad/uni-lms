@@ -8,23 +8,23 @@ import type { ScheduleSlot } from "../../mock/timetable";
 export default function StudentTimetablePage() {
   const timetable = useApiQuery(async () => {
     const [rows, sections] = await Promise.all([studentApi.listTimetable(), studentApi.listSections()]);
-    const sectionMap = new Map(sections.map((section: any) => [section.sectionId, section]));
-    const subjects: SubjectRow[] = sections.map((section: any) => ({
-      id: section.subjectId,
-      code: section.subjectCode ?? String(section.subjectId),
+    const sectionMap = new Map(sections.map((section) => [section.sectionId, section]));
+    const subjects: SubjectRow[] = sections.map((section) => ({
+      id: section.subjectId ?? section.sectionId,
+      code: section.subjectCode ?? String(section.sectionId),
       title: section.subjectTitle ?? "Course",
       departmentCode: "",
       creditHours: 0,
     }));
-    const slots: ScheduleSlot[] = rows.map((row: any) => {
+    const slots: ScheduleSlot[] = rows.map((row) => {
       const section = sectionMap.get(row.sectionId);
       return {
         id: row.slotId,
         sectionCode: section?.sectionCode ?? `Section ${row.sectionId}`,
-        subjectCode: section?.subjectCode ?? String(section?.subjectId ?? "Course"),
-        teacherName: row.teacherName ?? "Instructor",
+        subjectCode: section?.subjectCode ?? String(section?.sectionId ?? "Course"),
+        teacherName: section?.teacherName ?? "Instructor",
         room: row.room ?? "",
-        dayOfWeek: row.dayOfWeek,
+        dayOfWeek: `${row.dayOfWeek.slice(0, 1).toUpperCase()}${row.dayOfWeek.slice(1)}` as ScheduleSlot["dayOfWeek"],
         timeSlot: `${String(row.startTime).slice(0, 5)} - ${String(row.endTime).slice(0, 5)}`,
       };
     });

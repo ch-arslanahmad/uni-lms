@@ -1,154 +1,74 @@
 import { useMemo, useState } from "react";
-import { ArrowUpDown, LayoutGrid, List, Star } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { ArrowUpDown, BookOpen } from "lucide-react";
+import { Link } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { Button } from "../../components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../components/ui/card";
-import FilterSelect from "../../components/FilterSelect";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../components/ui/card";
 import { SearchInput } from "../../components/SearchInput";
-import { SimpleTable, type Column } from "../../components/SimpleTable";
-import { offerings, teachers, type CourseOffering } from "../../mock/student";
-
-const TABS = ["All", "In progress", "Future", "Past", "Starred"];
-
-function TeacherBadge({ teacherId }: { teacherId: number }) {
-  const teacher = teachers.find((t) => t.id === teacherId);
-  return <span>{teacher?.name ?? "Instructor"}</span>;
-}
+import { ErrorState, LoadingState } from "../../components/AsyncStates";
+import { useApiQuery } from "../../api/client";
+import { studentApi } from "../../api/student";
+import { useAuth } from "../../auth/AuthContext";
 
 function MyCourses() {
-  const navigate = useNavigate();
-  const [tab, setTab] = useState("All");
+  const { user } = useAuth();
   const [query, setQuery] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
-  const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const [starred, setStarred] = useState<string[]>([]);
+  const courses = useApiQuery(async () => {
+    const sections = await studentApi.listSections();
+    return Promise.all(sections.map(async (section) => {
+      const [assignments, assessments, announcements, materials] = await Promise.all([
+        studentApi.listAssignments(section.sectionId),
+        studentApi.listAssessments(section.sectionId),
+        studentApi.listAnnouncements(section.sectionId),
+        studentApi.listMaterials(section.sectionId),
+      ]);
+      return { section, assignmentCount: assignments.length, assessmentCount: assessments.length, announcementCount: announcements.length, materialCount: materials.length };
+    }));
+  }, [user?.id], Boolean(user));
 
-  const courses = useMemo(() => {
-    let list = offerings.filter((o) => {
-      const matchesQuery = `${o.code} ${o.title} ${o.section} ${o.term}`
-        .toLowerCase()
-        .includes(query.toLowerCase());
-      if (!matchesQuery) return false;
-      if (tab === "Starred") return starred.includes(o.offeringId);
-      if (tab === "In progress") return o.status === "in-progress";
-      if (tab === "Past") return o.status === "past";
-      if (tab === "Future") return o.status === "future";
-      return true;
-    });
-    list = [...list].sort((a, b) =>
-      sortAsc ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title),
-    );
-    return list;
-  }, [tab, query, sortAsc, starred]);
+  const rows = useMemo(() => {
+    const search = query.trim().toLowerCase();
+    return [...(courses.data ?? [])]
+      .filter(({ section }) => `${section.subjectCode ?? ""} ${section.subjectTitle ?? ""} ${section.sectionCode} ${section.termName ?? ""}`.toLowerCase().includes(search))
+      .sort((a, b) => sortAsc
+        ? (a.section.subjectTitle ?? "").localeCompare(b.section.subjectTitle ?? "")
+        : (b.section.subjectTitle ?? "").localeCompare(a.section.subjectTitle ?? ""));
+  }, [courses.data, query, sortAsc]);
 
-  function toggleStar(id: string) {
-    setStarred((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }
-
-  const columns: Column<CourseOffering>[] = [
-    {
-      key: "title",
-      label: "Course",
-      render: (c) => (
-        <div>
-          <p className="font-medium">{c.code} - {c.title}</p>
-          <p className="text-xs text-muted-foreground">{c.department}</p>
-        </div>
-      ),
-    },
-    { key: "section", label: "Section" },
-    { key: "term", label: "Term" },
-    {
-      key: "instructorId",
-      label: "Instructor",
-      render: (c) => <TeacherBadge teacherId={c.instructorId} />,
-    },
-    { key: "status", label: "Status", render: (c) => <span className="capitalize">{c.status.replace("-", " ")}</span> },
-    {
-      key: "offeringId",
-      label: "Star",
-      render: (c) => (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          title="Star course"
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleStar(c.offeringId);
-          }}
-        >
-          <Star className={`size-4 ${starred.includes(c.offeringId) ? "fill-yellow-400 text-yellow-500" : ""}`} />
-        </Button>
-      ),
-    },
-  ];
+  if (courses.loading) return <LoadingState label="Loading your courses…" />;
+  if (courses.error) return <ErrorState message={courses.error} onRetry={courses.retry} />;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[{ label: "My courses" }]} />
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold">My Courses</h1>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setSortAsc((v) => !v)} title="Sort by course name">
-            <ArrowUpDown className="size-4" /> Name {sortAsc ? "A-Z" : "Z-A"}
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            onClick={() => setLayout(layout === "grid" ? "list" : "grid")}
-            title="Switch layout"
-          >
-            {layout === "grid" ? <List className="size-4" /> : <LayoutGrid className="size-4" />}
-          </Button>
-        </div>
+        <div><h1 className="text-2xl font-bold">My Courses</h1><p className="text-sm text-muted-foreground">Courses you are enrolled in, loaded from your account.</p></div>
+        <Button variant="outline" size="sm" onClick={() => setSortAsc((value) => !value)}><ArrowUpDown className="size-4" /> Name {sortAsc ? "A–Z" : "Z–A"}</Button>
       </div>
-
-      <FilterSelect filters={TABS} value={tab} onChange={setTab} />
       <SearchInput value={query} onChange={setQuery} placeholder="Search courses" />
-
-      {courses.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">
-            No courses in this view.
-          </CardContent>
-        </Card>
-      ) : layout === "grid" ? (
+      {rows.length === 0 ? (
+        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">{query ? "No courses match your search." : "No courses are assigned to this account yet."}</CardContent></Card>
+      ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => (
-            <Card key={course.offeringId} className="h-full">
+          {rows.map(({ section, assignmentCount, assessmentCount, announcementCount, materialCount }) => (
+            <Card key={section.sectionId} className="flex h-full flex-col">
               <CardHeader>
-                <CardDescription className="text-xs uppercase tracking-wide">{course.department}</CardDescription>
-                <CardTitle>{course.code}-{course.section}</CardTitle>
-                <CardDescription>{course.title}</CardDescription>
-                <CardAction>
-                  <Button variant="ghost" size="icon-sm" onClick={() => toggleStar(course.offeringId)} title="Star course">
-                    <Star className={`size-4 ${starred.includes(course.offeringId) ? "fill-yellow-400 text-yellow-500" : ""}`} />
-                  </Button>
-                </CardAction>
+                <CardDescription className="text-xs uppercase tracking-wide">{section.programCode ?? "Program"} · {section.termName ?? "Term"}</CardDescription>
+                <CardTitle>{section.subjectCode ?? `Section ${section.sectionId}`} · {section.sectionCode}</CardTitle>
+                <CardDescription>{section.subjectTitle ?? "Course title unavailable"}</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <p className="text-xs text-muted-foreground">{course.term} - <span className="capitalize">{course.status.replace("-", " ")}</span></p>
-                <div className="text-sm">
-                  <TeacherBadge teacherId={course.instructorId} />
-                </div>
+              <CardContent className="space-y-2 text-sm text-muted-foreground">
+                <p>Teacher: {section.teacherName ?? "Not assigned"}</p>
+                <p>{assignmentCount} assignments · {assessmentCount} assessments</p>
+                <p>{announcementCount} announcements · {materialCount} materials</p>
               </CardContent>
               <CardFooter className="mt-auto">
-                <Link to={`/student/courses/${course.offeringId}`} className="w-full">
-                  <Button size="sm" variant="outline" className="w-full">View Course</Button>
-                </Link>
+                <Link to={`/student/courses/${section.sectionId}`} className="w-full"><Button size="sm" variant="outline" className="w-full"><BookOpen className="size-4" /> Open course</Button></Link>
               </CardFooter>
             </Card>
           ))}
         </div>
-      ) : (
-        <SimpleTable
-          columns={columns}
-          data={courses}
-          searchable={false}
-          searchKeys={["title", "code"]}
-          onRowClick={(c) => navigate(`/student/courses/${c.offeringId}`)}
-        />
       )}
     </div>
   );

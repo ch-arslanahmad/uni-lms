@@ -130,6 +130,7 @@ export async function fileToSubmissionFile(
   form.append("parentId", String(parentId));
   const uploaded = await http.post<FileRecordResponse>("/api/files", form);
   return {
+    fileRecordId: uploaded.fileRecordId,
     name: uploaded.originalName,
     mimeType: uploaded.mimeType,
     size: uploaded.byteSize,

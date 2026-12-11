@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Clock, MessageCircleQuestion } from "lucide-react";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
@@ -157,6 +157,7 @@ function SubmissionBlock({ activityId, locked = false, closed = false }: { activ
 
 function QuizPage() {
   const { quizId } = useParams();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const { questions, saveQuestion } = useOutletContext<StudentQuestionsContext>();
   const quiz = getStudentQuizzes().find((q) => q.id === quizId);
@@ -167,7 +168,6 @@ function QuizPage() {
   const [backendAttempt, setBackendAttempt] = useState<StudentAssessmentAttempt>();
   const [backendLoading, setBackendLoading] = useState(Boolean(backendAssessmentId));
   const [backendError, setBackendError] = useState<string>();
-  const [startingAttempt, setStartingAttempt] = useState(false);
   const [askOpen, setAskOpen] = useState(params.get("ask") === "1");
   const [eventNote, setEventNote] = useState("");
 
@@ -205,16 +205,7 @@ function QuizPage() {
     return <div className="mx-auto max-w-5xl px-4 py-8 text-destructive">{backendError}</div>;
   }
   if (backendAssessment) {
-    const startAttempt = async () => {
-      setStartingAttempt(true);
-      try {
-        setBackendAttempt(await studentQuizApi.createAttempt(backendAssessment.assessmentId));
-      } catch (error: unknown) {
-        setBackendError(error instanceof Error ? error.message : "Unable to start the attempt.");
-      } finally {
-        setStartingAttempt(false);
-      }
-    };
+    const canTakeOnline = backendAssessment.mode === "mcq" && backendQuestions.length > 0;
     return (
       <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
         <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: backendAssessment.title }]} />
@@ -242,8 +233,9 @@ function QuizPage() {
                 )}
               </div>
             ))}
-            {!backendAttempt && <Button onClick={() => void startAttempt()} disabled={startingAttempt}>{startingAttempt ? "Starting…" : "Start attempt"}</Button>}
-            {backendAttempt && !backendAttempt.submittedAt && <p className="text-sm text-muted-foreground">The attempt is open. Answer submission is handled by the assessment attempt screen.</p>}
+            {backendAttempt?.submittedAt && <p className="text-sm text-muted-foreground">This attempt has been submitted.</p>}
+            {canTakeOnline && !backendAttempt?.submittedAt && <Button onClick={() => navigate(`/student/quizzes/${backendAssessment.assessmentId}/attempt`)}>{backendAttempt ? "Continue attempt" : "Start attempt"}</Button>}
+            {!canTakeOnline && <p className="text-sm text-muted-foreground">{backendAssessment.mode === "paper" ? `This is an in-person assessment${backendAssessment.physicalRoom ? ` in ${backendAssessment.physicalRoom}` : ""}.` : "This assessment is not configured as an online multiple-choice attempt."}</p>}
           </CardContent>
         </Card>
       </div>

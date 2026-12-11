@@ -30,7 +30,16 @@ const columns: Column<DatesheetRow>[] = [
 ];
 
 export default function DatesheetPage({ standalone = false }: { standalone?: boolean }) {
-  const datesheet = useApiQuery(() => studentApi.listDatesheet() as Promise<DatesheetRow[]>);
+  const datesheet = useApiQuery(async () => {
+    const [rows, sections] = await Promise.all([studentApi.listDatesheet(), studentApi.listSections()]);
+    const sectionMap = new Map(sections.map((section) => [section.sectionId, section]));
+    return rows.map((row): DatesheetRow => ({
+      ...row,
+      subjectCode: row.subjectCode || sectionMap.get(row.sectionId)?.subjectCode || "—",
+      subjectTitle: row.subjectTitle || sectionMap.get(row.sectionId)?.subjectTitle || "Course",
+      classCode: row.classCode || sectionMap.get(row.sectionId)?.sectionCode || String(row.sectionId),
+    }));
+  });
   const entries = datesheet.data ?? [];
 
   return (
