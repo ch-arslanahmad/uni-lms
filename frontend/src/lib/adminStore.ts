@@ -300,12 +300,18 @@ export function saveDepartment(name: string, code: string, originalCode?: string
   );
   if (clash) return `Department code "${trimmedCode}" already exists.`;
   if (originalCode) {
+    const existing = state.departments.find((d) => d.code === originalCode) as (DepartmentRow & { departmentId?: number }) | undefined;
     commit({
       ...state,
       departments: state.departments.map((d) =>
         d.code === originalCode ? { ...d, name: trimmedName } : d,
       ),
     });
+    if (existing?.departmentId) {
+      void adminApi
+        .updateDepartment(existing.departmentId, { code: trimmedCode, name: trimmedName })
+        .then(() => hydrateAdminStore());
+    }
   } else {
     commit({
       ...state,
@@ -314,6 +320,9 @@ export function saveDepartment(name: string, code: string, originalCode?: string
         { code: trimmedCode, name: trimmedName, courses: 0, teachers: 0, students: 0 },
       ],
     });
+    void adminApi
+      .createDepartment({ code: trimmedCode, name: trimmedName })
+      .then(() => hydrateAdminStore());
   }
   return null;
 }
@@ -325,7 +334,11 @@ export function deleteDepartment(code: string): string | null {
     return "Cannot delete: programs still belong to this department.";
   if (state.users.some((u) => u.department === code))
     return "Cannot delete: users still belong to this department.";
+  const existing = state.departments.find((d) => d.code === code) as (DepartmentRow & { departmentId?: number }) | undefined;
   commit({ ...state, departments: state.departments.filter((d) => d.code !== code) });
+  if (existing?.departmentId) {
+    void adminApi.deleteDepartment(existing.departmentId).then(() => hydrateAdminStore());
+  }
   return null;
 }
 
