@@ -1,13 +1,59 @@
 services:
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    container_name: object-storage-lms
+    command: server -s3 -dir=/data
+    ports:
+      - "8333:8333"
+      - "9333:9333"
+    volumes:
+      - seaweedfs_data:/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${APP_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${APP_STORAGE_SECRET_KEY}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q '\\\"IsLeader\\\":true'",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  seaweedfs-init:
+    image: amazon/aws-cli:2.43.6
+    container_name: uni-lms-seaweedfs-init
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        for attempt in $$(seq 1 30); do
+          aws --endpoint-url http://seaweedfs:8333 s3api head-bucket --bucket "$$APP_STORAGE_BUCKET" && exit 0;
+          aws --endpoint-url http://seaweedfs:8333 s3api create-bucket --bucket "$$APP_STORAGE_BUCKET" && exit 0;
+          sleep 2;
+        done;
+        exit 1
+    environment:
+      AWS_ACCESS_KEY_ID: ${APP_STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${APP_STORAGE_SECRET_KEY}
+      AWS_DEFAULT_REGION: ${APP_STORAGE_REGION}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
+    restart: "no"
+
   db:
-    image: postgres:16
-    container_name: uni-lms-db
+    image: postgres:16.16-alpine3.25
+    container_name: db_lms
     environment:
       POSTGRES_DB: uni_lms
       POSTGRES_USER: uni_lms
       POSTGRES_PASSWORD: uni_lms
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -22,16 +68,24 @@ services:
   backend:
     build:
       context: ./backend
-    image: uni-lms-backend
-    container_name: uni-lms-backend
+    image: uni-lms-backend:dev
+    container_name: backend_lms
     depends_on:
       db:
+        condition: service_healthy
+      seaweedfs:
         condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/uni_lms
       SPRING_DATASOURCE_USERNAME: uni_lms
       SPRING_DATASOURCE_PASSWORD: uni_lms
       SPRING_SQL_INIT_MODE: never
+      APP_STORAGE_ENDPOINT: http://seaweedfs:8333
+      APP_STORAGE_ACCESS_KEY: ${APP_STORAGE_ACCESS_KEY}
+      APP_STORAGE_SECRET_KEY: ${APP_STORAGE_SECRET_KEY}
+      APP_STORAGE_BUCKET: ${APP_STORAGE_BUCKET}
+      APP_STORAGE_PATH_STYLE: ${APP_STORAGE_PATH_STYLE}
+      APP_STORAGE_REGION: ${APP_STORAGE_REGION}
     ports:
       - "8080:8080"
     healthcheck:
@@ -45,8 +99,8 @@ services:
   frontend:
     build:
       context: ./frontend
-    image: uni-lms-frontend
-    container_name: uni-lms-frontend
+    image: uni-lms-frontend:dev
+    container_name: lms-frontend
     depends_on:
       backend:
         condition: service_healthy
@@ -62,3 +116,4 @@ services:
 
 volumes:
   db_data:
+  seaweedfs_data:

@@ -2,6 +2,7 @@ package com.unilms.backend.repository;
 
 import com.unilms.backend.model.AssessmentAnswer;
 import java.util.List;
+import java.util.Optional;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
@@ -11,6 +12,13 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface AssessmentAnswerMapper {
+    @Select(
+        "SELECT assessment_answer_id, assessment_attempt_id, assessment_question_id, assessment_option_id, text_answer, marks_awarded, comment FROM assessment_answer WHERE assessment_answer_id = #{assessmentAnswerId}"
+    )
+    Optional<AssessmentAnswer> findById(
+        @Param("assessmentAnswerId") Long assessmentAnswerId
+    );
+
     @Select(
         "SELECT assessment_answer_id, assessment_attempt_id, assessment_question_id, assessment_option_id, text_answer, marks_awarded, comment FROM assessment_answer WHERE assessment_attempt_id = #{attemptId} ORDER BY assessment_answer_id"
     )
