@@ -7,7 +7,9 @@ import { currentStudentId } from "../../mock/student";
 export default function StudentTimetablePage() {
   const store = useAdminStore();
   const section = studentPlacement[currentStudentId]?.section ?? "A";
-  const slots = store.scheduleSlots.filter((slot) => slot.sectionCode.endsWith(section));
+  const slots = store.scheduleSlots.filter(
+    (slot) => !slot.sectionCode || slot.sectionCode.endsWith(section),
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">

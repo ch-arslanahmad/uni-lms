@@ -21,7 +21,8 @@ interface BackendUser {
   username: string;
   email: string;
   fullName: string;
-  role: string;
+  role?: string;
+  globalRole?: string;
   departmentId?: number | null;
   programId?: number | null;
   active?: boolean;
@@ -45,7 +46,7 @@ interface AuthValue {
 const AuthContext = createContext<AuthValue | null>(null);
 
 function normalizeUser(raw: BackendUser): AuthUser {
-  const roleLower = (raw.role || "").toLowerCase() as Role;
+  const roleLower = (raw.globalRole || raw.role || "").toLowerCase() as Role;
   return {
     id: raw.id ?? raw.userId ?? 0,
     username: raw.username,
