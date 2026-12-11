@@ -1,5 +1,38 @@
 import { http } from "./http";
 
+export interface StudentAssignment {
+  assignmentId: number;
+  sectionId: number;
+  gradingWeightId: number;
+  title: string;
+  instructions?: string;
+  maxMarks: number;
+  opensAt: string;
+  deadline: string;
+  publishedAt?: string | null;
+  createdBy?: number;
+}
+
+export type StudentSubmissionMode = "upload" | "physical";
+
+export interface StudentAssignmentSubmission {
+  submissionId: number;
+  assignmentId: number;
+  studentId: number;
+  submissionMode: StudentSubmissionMode;
+  firstSubmittedAt: string;
+  submittedAt: string;
+  isLocked?: boolean;
+}
+
+export interface StudentRequirement {
+  requirementId: number;
+  assignmentId?: number | null;
+  assessmentId?: number | null;
+  requirementType: string;
+  isRequired: boolean;
+}
+
 export const studentApi = {
   // Sections & Schedule
   listSections: () => http.get<any[]>("/api/sections"),
@@ -10,7 +43,10 @@ export const studentApi = {
   listAnnouncements: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/announcements`),
   listMaterials: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/materials`),
   listEvents: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/events`),
-  listAssignments: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/assignments`),
+  listAssignments: (sectionId: number) => http.get<StudentAssignment[]>(`/api/sections/${sectionId}/assignments`),
+  getAssignment: (assignmentId: number) => http.get<StudentAssignment>(`/api/assignments/${assignmentId}`),
+  listAssignmentRequirements: (assignmentId: number) =>
+    http.get<StudentRequirement[]>(`/api/assignments/${assignmentId}/requirements`),
   listAssessments: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/assessments`),
 
   // Questions
@@ -19,8 +55,13 @@ export const studentApi = {
     http.post<any>(`/api/sections/${sectionId}/questions`, body),
 
   // Assignment Submissions
-  submitAssignment: (assignmentId: number, body: Record<string, unknown>) =>
-    http.post<any>(`/api/assignments/${assignmentId}/submissions`, body),
+  listAssignmentSubmissions: (assignmentId: number) =>
+    http.get<StudentAssignmentSubmission[]>(`/api/assignments/${assignmentId}/submissions`),
+  submitAssignment: (assignmentId: number, body: {
+    submissionMode: StudentSubmissionMode;
+    firstSubmittedAt: string;
+    submittedAt: string;
+  }) => http.post<StudentAssignmentSubmission>(`/api/assignments/${assignmentId}/submissions`, body),
 
   // Assessment Attempts
   startAttempt: (assessmentId: number) => http.post<any>(`/api/assessments/${assessmentId}/attempts`),

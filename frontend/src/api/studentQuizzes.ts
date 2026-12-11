@@ -5,6 +5,77 @@
 import { quizzes, type Quiz, type QuizQuestion } from "../mock/student";
 import type { AssessmentQuestion } from "../mock/teacher";
 import { nowTimestamp, readSavedTeacherSnapshot } from "./client";
+import { ApiError, http } from "./http";
+
+export interface StudentAssessment {
+  assessmentId: number;
+  sectionId: number;
+  title: string;
+  instructions?: string;
+  kind: "quiz" | "midterm" | "final" | "project";
+  mode: "mcq" | "upload" | "paper";
+  maxMarks: number;
+  opensAt: string;
+  deadline: string;
+  physicalRoom?: string | null;
+}
+
+export interface StudentAssessmentQuestion {
+  assessmentQuestionId: number;
+  assessmentId: number;
+  prompt: string;
+}
+
+export interface StudentAssessmentOption {
+  assessmentOptionId: number;
+  assessmentQuestionId: number;
+  label: string;
+}
+
+export interface StudentAssessmentAttempt {
+  assessmentAttemptId: number;
+  assessmentId: number;
+  studentId: number;
+  submittedAt?: string | null;
+}
+
+export interface StudentAssessmentAnswer {
+  assessmentAnswerId: number;
+  assessmentAttemptId: number;
+  assessmentQuestionId: number;
+  assessmentOptionId?: number | null;
+  textAnswer?: string | null;
+  marksAwarded: number;
+  comment?: string | null;
+}
+
+export interface AssessmentAnswerWrite {
+  assessmentOptionId?: number;
+  textAnswer?: string;
+}
+
+export const studentQuizApi = {
+  getAssessment: (assessmentId: number) =>
+    http.get<StudentAssessment>(`/api/assessments/${assessmentId}`),
+  listQuestions: (assessmentId: number) =>
+    http.get<StudentAssessmentQuestion[]>(`/api/assessments/${assessmentId}/questions`),
+  listOptions: (questionId: number) =>
+    http.get<StudentAssessmentOption[]>(`/api/student/assessment-questions/${questionId}/options`),
+  getMyAttempt: async (assessmentId: number): Promise<StudentAssessmentAttempt | undefined> => {
+    try {
+      return await http.get<StudentAssessmentAttempt>(`/api/assessments/${assessmentId}/my-attempt`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return undefined;
+      throw error;
+    }
+  },
+  createAttempt: (assessmentId: number) =>
+    http.post<StudentAssessmentAttempt>(`/api/assessments/${assessmentId}/attempts`),
+  saveAnswer: (attemptId: number, questionId: number, answer: AssessmentAnswerWrite) =>
+    http.put<StudentAssessmentAnswer>(`/api/attempts/${attemptId}/answers/${questionId}`, answer),
+  submitAttempt: (attemptId: number) =>
+    http.post<StudentAssessmentAttempt>(`/api/attempts/${attemptId}/submit`),
+};
 
 const QUIZ_ATTEMPT_KEY = "uni-lms.student-quiz-attempts.v1";
 

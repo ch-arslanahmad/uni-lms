@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, MessageCircleQuestion } from "lucide-react";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
@@ -24,6 +24,7 @@ import {
   type QuestionVisibility,
 } from "../../mock/student";
 import { areResultsPublished, fileToSubmissionFile, type SubmissionFile } from "../../api";
+import { studentApi } from "../../api/student";
 
 function ActivityBar({ activity }: { activity?: Activity }) {
   const navigate = useNavigate();
@@ -64,9 +65,17 @@ function AssignmentPage() {
   const { assignmentId } = useParams();
   const [params] = useSearchParams();
   const { questions, saveQuestion } = useOutletContext<StudentQuestionsContext>();
-  const activity = findActivity(assignmentId);
-  const [submitted, setSubmitted] = useState(activity?.submitted ?? false);
+  const mockActivity = findActivity(assignmentId);
+  const numericAssignmentId = assignmentId && /^\d+$/.test(assignmentId) ? Number(assignmentId) : null;
+  const [backendAssignment, setBackendAssignment] = useState<Awaited<ReturnType<typeof studentApi.getAssignment>> | null>(null);
+  const [backendSubmission, setBackendSubmission] = useState<Awaited<ReturnType<typeof studentApi.listAssignmentSubmissions>>[number] | null>(null);
+  const [backendLoading, setBackendLoading] = useState(numericAssignmentId !== null);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(mockActivity?.submitted ?? false);
   const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFile, setUploadedFile] = useState<SubmissionFile | null>(null);
   const [askOpen, setAskOpen] = useState(params.get("ask") === "1" || params.get("extension") === "1");
   const [extensionMode, setExtensionMode] = useState(params.get("extension") === "1");
@@ -76,9 +85,53 @@ function AssignmentPage() {
   const [savedNote, setSavedNote] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  if (!activity) {
+  useEffect(() => {
+    if (numericAssignmentId === null) return;
+    let active = true;
+    setBackendLoading(true);
+    setBackendError(null);
+    Promise.all([
+      studentApi.getAssignment(numericAssignmentId),
+      studentApi.listAssignmentSubmissions(numericAssignmentId),
+    ])
+      .then(([assignment, submissions]) => {
+        if (!active) return;
+        setBackendAssignment(assignment);
+        setBackendSubmission(submissions[0] ?? null);
+        setSubmitted(Boolean(submissions[0]));
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setBackendError(reason instanceof Error ? reason.message : "Could not load the assignment.");
+      })
+      .finally(() => {
+        if (active) setBackendLoading(false);
+      });
+    return () => { active = false; };
+  }, [numericAssignmentId]);
+
+  if (backendLoading) {
+    return <div className="mx-auto max-w-7xl px-4 py-8">Loading assignment…</div>;
+  }
+  if (backendError) {
+    return <div className="mx-auto max-w-7xl px-4 py-8 text-destructive">{backendError}</div>;
+  }
+  const displayedActivity: Activity | undefined = backendAssignment
+    ? {
+      id: String(backendAssignment.assignmentId),
+      itemType: "assignment" as const,
+      title: backendAssignment.title,
+      opened: backendAssignment.opensAt.slice(0, 10),
+      due: backendAssignment.deadline.slice(0, 10),
+      submitted: Boolean(backendSubmission),
+      max: backendAssignment.maxMarks,
+      submissionMode: "upload" as const,
+    } as Activity
+    : mockActivity;
+  if (!displayedActivity) {
     return <div className="mx-auto max-w-7xl px-4 py-8">Activity not found.</div>;
   }
+  const activity = displayedActivity;
   const offering = offerings.find((o) => o.weeks.some((w) => w.activities.some((a) => a.id === activity.id)));
   const graded = activity.graded ?? false;
   const showGrade = graded && areResultsPublished(offering?.sectionId);
@@ -218,27 +271,51 @@ function AssignmentPage() {
                   id="file"
                   fileName={fileName}
                   onFileChange={setFileName}
-                  onFileSelected={(file) => { if (!file) { setUploadedFile(null); return; } void fileToSubmissionFile(file).then(setUploadedFile); }}
+                  onFileSelected={(file) => { setSelectedFile(file); setUploadedFile(null); setActionError(null); }}
                 />
               )}
               {uploadedFile && <p className="text-xs text-muted-foreground">Selected: {uploadedFile.name} · {uploadedFile.mimeType} · {uploadedFile.size} bytes</p>}
               <Button
-                onClick={() => {
+                onClick={async () => {
                   if (canUpload && !fileName) return;
-                  setSubmitted(true);
+                  if (numericAssignmentId === null) {
+                    setSubmitted(true);
+                    return;
+                  }
+                  setActionLoading(true);
+                  setActionError(null);
+                  try {
+                    const now = new Date().toISOString();
+                    const submission = await studentApi.submitAssignment(numericAssignmentId, {
+                      submissionMode: canUpload ? "upload" : "physical",
+                      firstSubmittedAt: now,
+                      submittedAt: now,
+                    });
+                    setBackendSubmission(submission);
+                    setSubmitted(true);
+                    if (selectedFile) {
+                      const uploaded = await fileToSubmissionFile(selectedFile, "submission", submission.submissionId);
+                      setUploadedFile(uploaded);
+                    }
+                  } catch (reason: unknown) {
+                    setActionError(reason instanceof Error ? reason.message : "Could not submit the assignment.");
+                  } finally {
+                    setActionLoading(false);
+                  }
                 }}
-                disabled={canUpload && !fileName}
+                disabled={(canUpload && !fileName) || actionLoading}
               >
-                {isPhysical && !canUpload ? "Mark as submitted" : "Add submission"}
+                {actionLoading ? "Submitting…" : isPhysical && !canUpload ? "Mark as submitted" : "Add submission"}
               </Button>
               {canUpload && !fileName && <p className="text-xs text-muted-foreground">Select a file to submit.</p>}
+              {actionError && <p className="text-sm text-destructive">{actionError}</p>}
             </div>
           )}
 
           {!graded && submitted && !closed && (
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => { setNoteDraft(savedNote); setSubmitted(false); }}>Edit submission</Button>
-              <Button size="sm" variant="destructive" onClick={() => setConfirmRemove(true)}>Remove submission</Button>
+              {numericAssignmentId === null && <Button size="sm" variant="destructive" onClick={() => setConfirmRemove(true)}>Remove submission</Button>}
             </div>
           )}
 

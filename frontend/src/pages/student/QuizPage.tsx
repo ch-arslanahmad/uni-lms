@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Clock, MessageCircleQuestion } from "lucide-react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
@@ -24,11 +24,15 @@ import {
 } from "../../mock/student";
 import {
   areQuizScoresRevealed,
-  fileToSubmissionFile,
   getQuizAttempt,
   getStudentQuizzes,
   type StoredQuizAttempt,
   type SubmissionFile,
+  studentQuizApi,
+  type StudentAssessment,
+  type StudentAssessmentAttempt,
+  type StudentAssessmentQuestion,
+  type StudentAssessmentOption,
 } from "../../api";
 
 type AttemptRow = StoredQuizAttempt & { status: string };
@@ -78,7 +82,15 @@ function SubmissionBlock({ activityId, locked = false, closed = false }: { activ
                 id="quiz-file"
                 fileName={fileName}
                 onFileChange={setFileName}
-                onFileSelected={(file) => { if (!file) { setUploadedFile(null); return; } void fileToSubmissionFile(file).then(setUploadedFile); }}
+                onFileSelected={(file) => {
+                  if (!file) { setUploadedFile(null); return; }
+                  setUploadedFile({
+                    name: file.name,
+                    mimeType: file.type || "application/octet-stream",
+                    size: file.size,
+                    url: URL.createObjectURL(file),
+                  });
+                }}
               />
             )}
             {uploadedFile && <p className="text-xs text-muted-foreground">Selected: {uploadedFile.name} · {uploadedFile.mimeType} · {uploadedFile.size} bytes</p>}
@@ -148,12 +160,98 @@ function QuizPage() {
   const [params] = useSearchParams();
   const { questions, saveQuestion } = useOutletContext<StudentQuestionsContext>();
   const quiz = getStudentQuizzes().find((q) => q.id === quizId);
-  const activity = findActivity(quizId);
-  const offering = findOffering(quiz?.offeringId ?? findOfferingForActivity(quizId)?.offeringId);
-  const attempt = quiz ? getQuizAttempt(quiz) : undefined;
+  const backendAssessmentId = quizId && /^\d+$/.test(quizId) ? Number(quizId) : undefined;
+  const [backendAssessment, setBackendAssessment] = useState<StudentAssessment>();
+  const [backendQuestions, setBackendQuestions] = useState<StudentAssessmentQuestion[]>([]);
+  const [backendOptions, setBackendOptions] = useState<Record<number, StudentAssessmentOption[]>>({});
+  const [backendAttempt, setBackendAttempt] = useState<StudentAssessmentAttempt>();
+  const [backendLoading, setBackendLoading] = useState(Boolean(backendAssessmentId));
+  const [backendError, setBackendError] = useState<string>();
+  const [startingAttempt, setStartingAttempt] = useState(false);
   const [askOpen, setAskOpen] = useState(params.get("ask") === "1");
   const [eventNote, setEventNote] = useState("");
 
+  useEffect(() => {
+    if (backendAssessmentId === undefined) return;
+    let cancelled = false;
+    setBackendLoading(true);
+    setBackendError(undefined);
+    void Promise.all([
+      studentQuizApi.getAssessment(backendAssessmentId),
+      studentQuizApi.listQuestions(backendAssessmentId),
+      studentQuizApi.getMyAttempt(backendAssessmentId),
+    ]).then(async ([assessment, questions, attempt]) => {
+      const optionEntries = await Promise.all(questions.map(async (question) => [
+        question.assessmentQuestionId,
+        await studentQuizApi.listOptions(question.assessmentQuestionId),
+      ] as const));
+      if (cancelled) return;
+      setBackendAssessment(assessment);
+      setBackendQuestions(questions);
+      setBackendOptions(Object.fromEntries(optionEntries));
+      setBackendAttempt(attempt);
+    }).catch((error: unknown) => {
+      if (!cancelled) setBackendError(error instanceof Error ? error.message : "Unable to load the assessment.");
+    }).finally(() => {
+      if (!cancelled) setBackendLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [backendAssessmentId]);
+
+  if (backendAssessmentId !== undefined && backendLoading) {
+    return <div className="mx-auto max-w-5xl px-4 py-8">Loading assessment…</div>;
+  }
+  if (backendAssessmentId !== undefined && backendError) {
+    return <div className="mx-auto max-w-5xl px-4 py-8 text-destructive">{backendError}</div>;
+  }
+  if (backendAssessment) {
+    const startAttempt = async () => {
+      setStartingAttempt(true);
+      try {
+        setBackendAttempt(await studentQuizApi.createAttempt(backendAssessment.assessmentId));
+      } catch (error: unknown) {
+        setBackendError(error instanceof Error ? error.message : "Unable to start the attempt.");
+      } finally {
+        setStartingAttempt(false);
+      }
+    };
+    return (
+      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+        <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: backendAssessment.title }]} />
+        <div>
+          <h1 className="text-2xl font-bold">{backendAssessment.title}</h1>
+          <p className="text-sm text-muted-foreground">{backendAssessment.kind} · {backendAssessment.mode}</p>
+          <p className="mt-1 text-sm text-muted-foreground">Available until {backendAssessment.deadline}</p>
+        </div>
+        {backendAssessment.instructions && <Card><CardContent className="pt-6 text-sm">{backendAssessment.instructions}</CardContent></Card>}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Card><CardHeader><CardTitle className="text-sm">Maximum marks</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{backendAssessment.maxMarks}</CardContent></Card>
+          <Card><CardHeader><CardTitle className="text-sm">Questions</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{backendQuestions.length}</CardContent></Card>
+          <Card><CardHeader><CardTitle className="text-sm">Attempt</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{backendAttempt?.submittedAt ? "Submitted" : backendAttempt ? "Open" : "Not started"}</CardContent></Card>
+        </div>
+        <Card>
+          <CardHeader><CardTitle>Questions</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            {backendQuestions.map((question, index) => (
+              <div key={question.assessmentQuestionId} className="rounded-lg border p-3">
+                <p className="font-medium">{index + 1}. {question.prompt}</p>
+                {(backendOptions[question.assessmentQuestionId] ?? []).length > 0 && (
+                  <ul className="mt-2 list-disc pl-5 text-sm text-muted-foreground">
+                    {backendOptions[question.assessmentQuestionId].map((option) => <li key={option.assessmentOptionId}>{option.label}</li>)}
+                  </ul>
+                )}
+              </div>
+            ))}
+            {!backendAttempt && <Button onClick={() => void startAttempt()} disabled={startingAttempt}>{startingAttempt ? "Starting…" : "Start attempt"}</Button>}
+            {backendAttempt && !backendAttempt.submittedAt && <p className="text-sm text-muted-foreground">The attempt is open. Answer submission is handled by the assessment attempt screen.</p>}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+  const activity = findActivity(quizId);
+  const offering = findOffering(quiz?.offeringId ?? findOfferingForActivity(quizId)?.offeringId);
+  const attempt = quiz ? getQuizAttempt(quiz) : undefined;
   if (!quiz && !activity) return <div className="mx-auto max-w-5xl px-4 py-8">Quiz not found.</div>;
 
   const title = quiz?.title ?? activity?.title ?? "Quiz";
