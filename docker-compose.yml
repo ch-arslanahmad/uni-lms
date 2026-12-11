@@ -1,7 +1,7 @@
 services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.57
-    container_name: uni-lms-seaweedfs
+    container_name: object-storage-lms
     command: server -s3 -dir=/data
     ports:
       - "8333:8333"
@@ -11,6 +11,16 @@ services:
     environment:
       AWS_ACCESS_KEY_ID: ${APP_STORAGE_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${APP_STORAGE_SECRET_KEY}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:9333/cluster/status | grep -q '\\\"IsLeader\\\":true'",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
     restart: unless-stopped
 
   seaweedfs-init:
@@ -18,7 +28,7 @@ services:
     container_name: uni-lms-seaweedfs-init
     depends_on:
       seaweedfs:
-        condition: service_started
+        condition: service_healthy
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
@@ -37,13 +47,13 @@ services:
 
   db:
     image: postgres:16.16-alpine3.25
-    container_name: uni-lms-db
+    container_name: db_lms
     environment:
       POSTGRES_DB: uni_lms
       POSTGRES_USER: uni_lms
       POSTGRES_PASSWORD: uni_lms
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -59,14 +69,12 @@ services:
     build:
       context: ./backend
     image: uni-lms-backend:dev
-    container_name: uni-lms-backend
+    container_name: backend_lms
     depends_on:
       db:
         condition: service_healthy
       seaweedfs:
-        condition: service_started
-      seaweedfs-init:
-        condition: service_completed_successfully
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/uni_lms
       SPRING_DATASOURCE_USERNAME: uni_lms
@@ -92,7 +100,7 @@ services:
     build:
       context: ./frontend
     image: uni-lms-frontend:dev
-    container_name: uni-lms-frontend
+    container_name: lms-frontend
     depends_on:
       backend:
         condition: service_healthy
