@@ -1,19 +1,37 @@
 import { useState } from "react";
 import { GraduationCap, Menu, X, LogIn, UserRound } from "lucide-react";
-import type { User } from "../models";
+import { Role, type User } from "../models";
 import { NavLink } from "react-router-dom";
 import { ProfileMenu } from "./ProfileMenu";
 
-const navlinks = [
-  { label: "Dashboard", href: "/" },
-  { label: "Users", href: "/admin/users" },
-  { label: "Academics", href: "/admin/academics" },
-  { label: "Timetable & Datesheet", href: "/admin/timetable" },
-  { label: "Import/Export", href: "/admin/data-transfer" },
-];
+const NAV_BY_ROLE: Record<Role, { label: string; href: string }[]> = {
+  [Role.admin]: [
+    { label: "Dashboard", href: "/" },
+    { label: "Users", href: "/admin/users" },
+    { label: "Academics", href: "/admin/academics" },
+    { label: "Timetable & Datesheet", href: "/admin/timetable" },
+    { label: "Import/Export", href: "/admin/data-transfer" },
+  ],
+  [Role.teacher]: [
+    { label: "Dashboard", href: "/teacher" },
+    { label: "My Classes", href: "/teacher/classes" },
+    { label: "Grading", href: "/teacher/grading" },
+    { label: "Questions", href: "/teacher/questions" },
+    { label: "Timetable", href: "/teacher/timetable" },
+  ],
+  [Role.student]: [
+    { label: "Dashboard", href: "/student" },
+    { label: "My Courses", href: "/student/courses" },
+    { label: "Results", href: "/student/results" },
+    { label: "Questions", href: "/student/questions" },
+    { label: "Timetable", href: "/student/timetable" },
+    { label: "Datesheet", href: "/datesheet" },
+  ],
+};
 
 function Navbar({ user }: { user: User }) {
   const [open, setOpen] = useState(false);
+  const navlinks = NAV_BY_ROLE[user.role] ?? NAV_BY_ROLE[Role.student];
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/80 backdrop-blur">
