@@ -24,8 +24,10 @@ export const studentApi = {
 
   // Assessment Attempts
   startAttempt: (assessmentId: number) => http.post<any>(`/api/assessments/${assessmentId}/attempts`),
-  saveAnswer: (attemptId: number, body: Record<string, unknown>) =>
-    http.put<any>(`/api/attempts/${attemptId}/answers`, body),
+  getAttempt: (attemptId: number) => http.get<any>(`/api/attempts/${attemptId}`),
+  listAnswers: (attemptId: number) => http.get<any[]>(`/api/attempts/${attemptId}/answers`),
+  saveAnswer: (attemptId: number, questionId: number, body: Record<string, unknown>) =>
+    http.put<any>(`/api/attempts/${attemptId}/answers/${questionId}`, body),
   submitAttempt: (attemptId: number) => http.post<any>(`/api/attempts/${attemptId}/submit`),
 
   // Results
