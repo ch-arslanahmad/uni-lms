@@ -13,8 +13,8 @@ Spring Boot API between the React app and PostgreSQL.
 ## Current state
 
 - Spring Boot scaffold, nine core academic models/mappers and five course-content/schedule/datesheet persistence models/mappers are present, alongside the `Role` type handler.
-- 123 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading, student-teacher Q&A and bulk CSV transfer.
-- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 107 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
+- 128 OpenAPI operations are defined across core/auth, course content, class schedules, exam datesheets, assignments, assessments, submissions, grading, student-teacher Q&A, bulk CSV transfer and reports.
+- Authentication and RBAC are implemented: cookie JWT login, `/api/auth/me`, and 112 per-method role and ownership checks across the API delegates. The auth delegate has none, because login is the only public path.
 - `openapi.yaml` is the contract source. It generates the interfaces; the delegates implement them and carry the guards.
 - The content, schedule and exam-datesheet backend uses the proposal entities: `announcement`, `learning_material`, `calendar_event`, `class_schedule`, and admin-owned `exam_datesheet`. The public datesheet is a query over published entries; `semester.datesheetPublished` is derived, not stored, so it cannot disagree with the entries it summarises.
 - Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply; a question is resolved exactly when that reply exists.
@@ -41,6 +41,14 @@ Spring Boot API between the React app and PostgreSQL.
 - Enrolments are resolved by natural key: `student_roll_no` is the student's user id, `term_name` is `semester.term_year`, and `class_section_code` is `section.section_code`. Term names repeat across semesters in the data, and a section code repeats across subjects in a term, so a row is only accepted when term, code and roll number single out exactly one section and one student.
 - Exports and templates are written with Apache Commons CSV (RFC 4180 quoting), so a comma, a quote or a line break inside a field survives the round trip. A cell starting with `=`, `+`, `-` or `@` is prefixed with an apostrophe: Excel would otherwise evaluate it as a formula when the admin opens the file.
 - Duplicates are rejected as row errors. The unique keys in the database stay the real guard, so two simultaneous imports racing past the pre-checks end in a 409 and a rollback rather than a duplicate row.
+
+## Reports design
+
+- Report calculations live in `../database/schema.sql` as five views; this API reads them and adds the joins those views deliberately omit (student names, subject and program labels, semester numbers). No GPA arithmetic is duplicated in Java.
+- The gradebook shows a section's students with category percentages and the weighted course result. It is a teacher's working view, so it shows unpublished figures; `section.results_published_at` decides what students see.
+- A student's transcript lists only `final` courses in published sections. SGPA comes from `report_semester_gpa` grouped by `semester_id`, not `semester_no`, so different semester records for the same year are not merged. CGPA comes from `report_student_cgpa` across all semesters.
+- The enrolment summary is an administrative report over `report_enrollment_summary`, filterable by semester, program or subject. It counts distinct students and distinct teachers, so the two counts stay independent.
+- Result publication is a stamp on the section, not on each grade: `publishSectionResults` stamps the pair only when it is currently null and `retractSectionResults` clears it, so both a double publish and a double retract are a 409. Retracting drops final courses out of student-facing reports immediately, because those views filter on the stamp.
 
 ## Authentication
 
@@ -111,6 +119,10 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 | exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
 | questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
 | transfer import/export/templates                                  | admin only                                                                                                | admin only |
+| section gradebooks                                                | admin, and the teacher assigned to the section                                                           | none; read-only report |
+| student results, transcripts and CGPA                             | the student themselves, or an admin                                                                       | none; read-only report |
+| enrolment summary                                                 | admin only                                                                                                | none; read-only report |
+| section result publication                                        | admin, and the teacher assigned to the section                                                           | admin, or the teacher assigned to the section |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 

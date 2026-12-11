@@ -52,6 +52,7 @@ The unique key on `section` therefore includes `program_id`, although the submit
 - SGPA is `SUM(quality points) / SUM(credit hours)` for one semester; CGPA is the same quotient across all semesters. Credit hours are the divisor, not an addend, because they were already multiplied into the numerator.
 - A failed course keeps its credit hours in the denominator with 0.00 grade points, so an F lowers the average instead of disappearing from it.
 - `report_course_result` carries `course_percent` and `grade_points` per course. `report_semester_gpa` and `report_student_cgpa` carry `total_credits` and `total_quality_points` (`SUM(grade_points * credit_hours)`), with `semester_gpa` and `cgpa` as the rounded quotients.
+- The report views are `report_category_score`, `report_course_result`, `report_semester_gpa`, `report_student_cgpa` and `report_enrollment_summary`. Only `final` courses in published sections reach student-facing reports; the enrolment summary is the one report that ignores publication.
 
 ## Class schedule overlap rules
 
