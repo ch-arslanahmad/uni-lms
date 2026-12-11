@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { Field, FieldLabel } from "../../components/ui/field";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import type { TeacherContext } from "../../components/teacher/TeacherLayout";
+import { teacherApi } from "../../api/teacher";
 import { nowTimestamp, teacherSections } from "../../api";
 import { students } from "../../models";
 
@@ -62,7 +63,7 @@ function QuestionsPage() {
     setDrafts((d) => ({ ...d, [id]: "" }));
   }
 
-  function sendReply(id: string) {
+  async function sendReply(id: string) {
     const answer = (drafts[id] ?? "").trim();
     if (!answer) return;
     setQuestions((prev) =>
@@ -72,6 +73,14 @@ function QuestionsPage() {
     );
     setDrafts((d) => ({ ...d, [id]: "" }));
     setReplyingId(null);
+    const numericId = Number(id);
+    if (Number.isFinite(numericId)) {
+      try {
+        await teacherApi.replyQuestion(numericId, { reply: answer });
+      } catch {
+        // keep optimistic UI if backend id differs
+      }
+    }
   }
 
   function resolveQuestion(id: string) {
