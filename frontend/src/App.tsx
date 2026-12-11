@@ -11,6 +11,7 @@ import { useAdminStore } from "./lib/adminStore";
 import StudentsPage from "./pages/admin/StudentsPage";
 import TeachersPage from "./pages/admin/TeachersPage";
 import NotFound from "./pages/NotFound";
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import LoginPage from "./pages/LoginPage";
 import Academics from "./pages/admin/Academics";
 import ImportExportPage from "./pages/admin/ImportExportPage";
@@ -73,6 +74,7 @@ const router = createBrowserRouter([
   { path: "/datesheet", element: <PublicDatesheetRoute /> },
   {
     element: <AdminLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { path: "/", element: <AdminDashboard /> },
       { path: "/admin/users", element: <AdminUsersRoute /> },
@@ -86,6 +88,7 @@ const router = createBrowserRouter([
   {
     path: "/student",
     element: <StudentLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <StudentDashboard /> },
       { path: "courses", element: <MyCourses /> },
@@ -105,6 +108,7 @@ const router = createBrowserRouter([
   {
     path: "/teacher",
     element: <TeacherLayout />,
+    errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <TeacherDashboard /> },
       { path: "classes", element: <MyClasses /> },
