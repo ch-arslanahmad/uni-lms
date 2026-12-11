@@ -129,7 +129,6 @@ export async function hydrateAdminStore(): Promise<void> {
     teacherSecsRes,
     enrollmentsRes,
     timetableRes,
-    datesheetRes,
   ] = await Promise.allSettled([
     adminApi.listDepartments(),
     adminApi.listUsers(),
@@ -141,7 +140,6 @@ export async function hydrateAdminStore(): Promise<void> {
     adminApi.listTeacherSections(),
     adminApi.listEnrollments(),
     adminApi.listTimetable(),
-    adminApi.listDatesheet(),
   ]);
 
   const next: AdminState = { ...state };
@@ -151,7 +149,7 @@ export async function hydrateAdminStore(): Promise<void> {
   if (usersRes.status === "fulfilled" && Array.isArray(usersRes.value)) {
     next.users = usersRes.value.map((u: any) => ({
       ...u,
-      role: (u.role || "student").toLowerCase() as Role,
+      role: (u.globalRole || u.role || "student").toLowerCase() as Role,
     }));
   }
   if (progsRes.status === "fulfilled" && Array.isArray(progsRes.value)) {
@@ -184,8 +182,26 @@ export async function hydrateAdminStore(): Promise<void> {
   if (timetableRes.status === "fulfilled" && Array.isArray(timetableRes.value)) {
     next.scheduleSlots = timetableRes.value;
   }
-  if (datesheetRes.status === "fulfilled" && Array.isArray(datesheetRes.value)) {
-    next.examDatesheet = datesheetRes.value;
+  if (secsRes.status === "fulfilled" && Array.isArray(secsRes.value)) {
+    const datesheetResponses = await Promise.allSettled(
+      secsRes.value
+        .map((section: any) => section.sectionId ?? section.id)
+        .filter((sectionId: unknown): sectionId is number => typeof sectionId === "number")
+        .map((sectionId) => adminApi.listSectionDatesheet(sectionId)),
+    );
+    next.examDatesheet = datesheetResponses
+      .filter((result): result is PromiseFulfilledResult<any[]> => result.status === "fulfilled")
+      .flatMap((result) => result.value)
+      .map((entry: any) => ({
+        id: entry.examDatesheetId,
+        examType: entry.examType,
+        sectionId: entry.sectionId,
+        subjectCode: entry.subjectCode ?? "",
+        subjectTitle: entry.subjectTitle ?? "",
+        examDate: entry.examDate,
+        dayOfWeek: entry.dayOfWeek ?? dayOfWeekFor(entry.examDate),
+        timeSlot: `${entry.startTime} - ${entry.endTime}`,
+      }));
   }
   commit(next);
 }

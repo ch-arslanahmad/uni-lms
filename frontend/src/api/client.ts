@@ -2,7 +2,7 @@
 // Replacing mockApi.loadTeacherSnapshot with fetch() is the Phase 2 change.
 
 import { useEffect, useState } from "react";
-import { http } from "./http";
+import { http, type BinaryResponse } from "./http";
 import {
   teacherAssessments,
   teacherSubmissions,
@@ -105,19 +105,40 @@ export const mockApi = {
   },
 };
 
-export async function fileToSubmissionFile(file: File): Promise<SubmissionFile> {
+export type FileParentType =
+  | "submission"
+  | "assessment_attempt"
+  | "assessment_answer"
+  | "assessment"
+  | "learning_material";
+
+export interface FileRecordResponse {
+  fileRecordId: number;
+  originalName: string;
+  mimeType: string;
+  byteSize: number;
+}
+
+export async function fileToSubmissionFile(
+  file: File,
+  parentType: FileParentType,
+  parentId: number,
+): Promise<SubmissionFile> {
   const form = new FormData();
   form.append("file", file);
-  const uploaded = await http.post<{ id?: number; fileId?: number; fileName?: string; name?: string; mimeType?: string; size?: number; url?: string }>(
-    "/api/files",
-    form,
-  );
+  form.append("parentType", parentType);
+  form.append("parentId", String(parentId));
+  const uploaded = await http.post<FileRecordResponse>("/api/files", form);
   return {
-    name: uploaded.fileName ?? uploaded.name ?? file.name,
-    mimeType: uploaded.mimeType ?? (file.type || "application/octet-stream"),
-    size: uploaded.size ?? file.size,
-    url: uploaded.url ?? `/api/files/${uploaded.id ?? uploaded.fileId ?? ""}`,
+    name: uploaded.originalName,
+    mimeType: uploaded.mimeType,
+    size: uploaded.byteSize,
+    url: `/api/files/${uploaded.fileRecordId}`,
   };
+}
+
+export function downloadFile(fileRecordId: number): Promise<BinaryResponse> {
+  return http.download(`/api/files/${fileRecordId}`);
 }
 
 export interface ApiQuery<T> {

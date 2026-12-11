@@ -1,6 +1,14 @@
 import { http } from "./http";
 import type { CsvDataType } from "../mock/csvTemplates";
 
+export interface ExamDatesheetWrite {
+  examType: "midterm" | "final";
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+}
+
 export const adminApi = {
   // Departments
   listDepartments: () => http.get<any[]>("/api/departments"),
@@ -65,9 +73,10 @@ export const adminApi = {
   deleteTimetableSlot: (id: number) => http.delete(`/api/timetable/${id}`),
 
   // Datesheet
-  listDatesheet: () => http.get<any[]>("/api/datesheet"),
-  createDatesheetEntry: (body: Record<string, unknown>) => http.post<any>("/api/datesheet", body),
-  updateDatesheetEntry: (id: number, body: Record<string, unknown>) =>
+  listSectionDatesheet: (sectionId: number) => http.get<any[]>(`/api/sections/${sectionId}/datesheet`),
+  createDatesheetEntry: (sectionId: number, body: ExamDatesheetWrite) =>
+    http.post<any>(`/api/sections/${sectionId}/datesheet`, body),
+  updateDatesheetEntry: (id: number, body: ExamDatesheetWrite) =>
     http.put<any>(`/api/datesheet/${id}`, body),
   deleteDatesheetEntry: (id: number) => http.delete(`/api/datesheet/${id}`),
   publishDatesheet: (semesterId: number) => http.post<any>(`/api/semesters/${semesterId}/datesheet/publish`),
