@@ -26,11 +26,161 @@ import {
   isWrittenQuestion,
   QUIZ_SCORES_MESSAGE,
   saveQuizAttempt,
+  studentQuizApi,
+  type StudentAssessment,
+  type StudentAssessmentAttempt,
+  type StudentAssessmentOption,
+  type StudentAssessmentQuestion,
   type QuizAnswerValue,
 } from "../../api";
 import { availabilityStatus } from "../../mock/student";
 
-function QuizAttemptPage() {
+function BackendQuizAttemptPage({ assessmentId }: { assessmentId: number }) {
+  const navigate = useNavigate();
+  const [assessment, setAssessment] = useState<StudentAssessment>();
+  const [questions, setQuestions] = useState<StudentAssessmentQuestion[]>([]);
+  const [options, setOptions] = useState<Record<number, StudentAssessmentOption[]>>({});
+  const [attempt, setAttempt] = useState<StudentAssessmentAttempt>();
+  const [answers, setAnswers] = useState<Record<number, QuizAnswerValue>>({});
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string>();
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    void Promise.all([
+      studentQuizApi.getAssessment(assessmentId),
+      studentQuizApi.listQuestions(assessmentId),
+      studentQuizApi.getMyAttempt(assessmentId),
+    ]).then(async ([loadedAssessment, loadedQuestions, loadedAttempt]) => {
+      const optionEntries = await Promise.all(loadedQuestions.map(async (question) => [
+        question.assessmentQuestionId,
+        await studentQuizApi.listOptions(question.assessmentQuestionId),
+      ] as const));
+      if (cancelled) return;
+      setAssessment(loadedAssessment);
+      setQuestions(loadedQuestions);
+      setOptions(Object.fromEntries(optionEntries));
+      if (loadedAttempt?.submittedAt) {
+        setError("This assessment attempt has already been submitted.");
+        return;
+      }
+      if (loadedAttempt) {
+        setAttempt(loadedAttempt);
+        return;
+      }
+      const createdAttempt = await studentQuizApi.createAttempt(assessmentId);
+      if (!cancelled) setAttempt(createdAttempt);
+    }).catch((reason: unknown) => {
+      if (!cancelled) setError(reason instanceof Error ? reason.message : "Unable to load the assessment attempt.");
+    }).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [assessmentId]);
+
+  const setAnswer = (questionId: number, value: QuizAnswerValue) => {
+    setAnswers((previous) => ({ ...previous, [questionId]: value }));
+  };
+
+  const submitAttempt = async () => {
+    if (!attempt || submitting) return;
+    setSubmitting(true);
+    setError(undefined);
+    try {
+      for (const question of questions) {
+        const value = answers[question.assessmentQuestionId];
+        if (value === undefined || value === "") continue;
+        const questionOptions = options[question.assessmentQuestionId] ?? [];
+        const answer = questionOptions.length > 0
+          ? { assessmentOptionId: Number(value) }
+          : { textAnswer: String(value) };
+        await studentQuizApi.saveAnswer(attempt.assessmentAttemptId, question.assessmentQuestionId, answer);
+      }
+      await studentQuizApi.submitAttempt(attempt.assessmentAttemptId);
+      navigate(`/student/quizzes/${assessmentId}`, { replace: true });
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Unable to submit the attempt.");
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) return <div className="mx-auto max-w-5xl px-4 py-8">Loading assessment attempt…</div>;
+  if (error && !attempt) return <div className="mx-auto max-w-5xl px-4 py-8 text-destructive">{error}</div>;
+  if (!assessment || !attempt) return <div className="mx-auto max-w-5xl px-4 py-8 text-destructive">Unable to start this assessment attempt.</div>;
+
+  const question = questions[activeIndex];
+  const questionOptions = question ? options[question.assessmentQuestionId] ?? [] : [];
+  const answeredCount = questions.filter((item) => {
+    const value = answers[item.assessmentQuestionId];
+    return value !== undefined && value !== "";
+  }).length;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+      <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: assessment.title }, { label: "Attempt" }]} />
+      <div>
+        <h1 className="text-2xl font-bold">{assessment.title} - Attempt</h1>
+        <p className="text-sm text-muted-foreground">{assessment.kind} · {assessment.mode}</p>
+      </div>
+      {error && <div className="rounded-lg border border-red-200 bg-red-500/10 px-4 py-3 text-sm text-red-700">{error}</div>}
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle>Assessment questions</CardTitle>
+          <span className="text-sm text-muted-foreground">Answered {answeredCount} of {questions.length}</span>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {question ? (
+            <div className="space-y-4">
+              <div>
+                <p className="font-medium">{activeIndex + 1}. {question.prompt}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {questionOptions.length > 0 ? "Choose one answer." : "Written answers are graded by your teacher."}
+                </p>
+              </div>
+              {questionOptions.length > 0 ? (
+                <div className="space-y-2">
+                  {questionOptions.map((option) => (
+                    <label key={option.assessmentOptionId} className="flex cursor-pointer items-center gap-2 rounded-lg border p-3">
+                      <input
+                        type="radio"
+                        name={`question-${question.assessmentQuestionId}`}
+                        checked={answers[question.assessmentQuestionId] === option.assessmentOptionId}
+                        onChange={() => setAnswer(question.assessmentQuestionId, option.assessmentOptionId)}
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <Textarea
+                  rows={6}
+                  value={typeof answers[question.assessmentQuestionId] === "string" ? answers[question.assessmentQuestionId] : ""}
+                  onChange={(event) => setAnswer(question.assessmentQuestionId, event.target.value)}
+                  placeholder="Write your answer here..."
+                />
+              )}
+            </div>
+          ) : <p className="text-sm text-muted-foreground">No questions were found for this assessment.</p>}
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button variant="outline" onClick={() => setActiveIndex((index) => Math.max(0, index - 1))} disabled={activeIndex === 0}>Previous</Button>
+            {activeIndex < questions.length - 1 ? (
+              <Button onClick={() => setActiveIndex((index) => Math.min(questions.length - 1, index + 1))}>Next</Button>
+            ) : (
+              <Button onClick={() => void submitAttempt()} disabled={submitting || questions.length === 0}>
+                {submitting ? "Submitting…" : "Submit attempt"}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function LegacyQuizAttemptPage() {
   const { quizId } = useParams();
   const navigate = useNavigate();
   const quiz = getStudentQuizzes().find((q) => q.id === quizId);
@@ -228,6 +378,14 @@ function QuizAttemptPage() {
       </Dialog>
     </div>
   );
+}
+
+function QuizAttemptPage() {
+  const { quizId } = useParams();
+  const backendAssessmentId = quizId && /^\d+$/.test(quizId) ? Number(quizId) : undefined;
+  return backendAssessmentId !== undefined
+    ? <BackendQuizAttemptPage assessmentId={backendAssessmentId} />
+    : <LegacyQuizAttemptPage />;
 }
 
 export default QuizAttemptPage;
