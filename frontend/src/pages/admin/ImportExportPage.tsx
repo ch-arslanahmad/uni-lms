@@ -10,10 +10,10 @@ import {
   type DataOption,
 } from "../../mock/csvTemplates";
 import { parseCsv, toCsv, downloadCsv, type ParsedCsv } from "../../lib/csv";
+import { adminApi } from "../../api/admin";
+import { ApiError } from "../../api/http";
 import {
   validateIngest,
-  applyIngest,
-  exportIngestData,
   type IngestError,
 } from "../../lib/adminStore";
 
@@ -51,26 +51,35 @@ export default function ImportExportPage() {
     if (rowErrors.length) setUploadStatus("error");
   };
 
-  // All-or-nothing: applyIngest re-validates and commits only if every row passes.
-  const handleRunIngest = () => {
-    if (!parsed) return;
-    const rowErrors = applyIngest(selectedType, parsed.headers, parsed.rows);
-    if (rowErrors.length) {
-      setErrors(rowErrors);
+  const handleRunIngest = async () => {
+    if (!selectedFile) return;
+    try {
+      const res = await adminApi.importCsv(selectedType, selectedFile);
+      setAppliedCount(res?.importedCount ?? parsed?.rows.length ?? 0);
+      setUploadStatus("success");
+      setErrors([]);
+    } catch (err) {
+      setErrors([{ row: 0, message: err instanceof ApiError ? err.message : "Import failed." }]);
       setUploadStatus("error");
-      return;
     }
-    setAppliedCount(parsed.rows.length);
-    setUploadStatus("success");
   };
 
-  const handleDownloadTemplate = (option: DataOption) => {
-    downloadCsv(option.sampleFilename, toCsv(option.columns, []));
+  const handleDownloadTemplate = async (option: DataOption) => {
+    try {
+      const csv = await adminApi.downloadTemplate(option.id);
+      downloadCsv(option.sampleFilename, csv);
+    } catch {
+      downloadCsv(option.sampleFilename, toCsv(option.columns, []));
+    }
   };
 
-  const handleExport = (option: DataOption) => {
-    const { headers, rows } = exportIngestData(option.id);
-    downloadCsv(`${option.id}_export.csv`, toCsv(headers, rows));
+  const handleExport = async (option: DataOption) => {
+    try {
+      const csv = await adminApi.exportCsv(option.id);
+      downloadCsv(`${option.id}_export.csv`, csv);
+    } catch (err) {
+      setErrors([{ row: 0, message: err instanceof ApiError ? err.message : "Export failed." }]);
+    }
   };
 
   const preview = parsed && (
