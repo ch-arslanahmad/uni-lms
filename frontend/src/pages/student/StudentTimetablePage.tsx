@@ -1,32 +1,46 @@
 import { TimetableGrid } from "../../components/TimetableGrid";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
-import { useAdminStore } from "../../lib/adminStore";
-import { studentPlacement } from "../../mock/people";
-import { currentStudentId } from "../../mock/student";
+import { useApiQuery } from "../../api/client";
+import { studentApi } from "../../api/student";
+import type { SubjectRow } from "../../models";
+import type { ScheduleSlot } from "../../mock/timetable";
 
 export default function StudentTimetablePage() {
-  const store = useAdminStore();
-  const section = studentPlacement[currentStudentId]?.section ?? "A";
-  const slots = store.scheduleSlots.filter(
-    (slot) => !slot.sectionCode || slot.sectionCode.endsWith(section),
-  );
+  const timetable = useApiQuery(async () => {
+    const [rows, sections] = await Promise.all([studentApi.listTimetable(), studentApi.listSections()]);
+    const sectionMap = new Map(sections.map((section: any) => [section.sectionId, section]));
+    const subjects: SubjectRow[] = sections.map((section: any) => ({
+      id: section.subjectId,
+      code: section.subjectCode ?? String(section.subjectId),
+      title: section.subjectTitle ?? "Course",
+      departmentCode: "",
+      creditHours: 0,
+    }));
+    const slots: ScheduleSlot[] = rows.map((row: any) => {
+      const section = sectionMap.get(row.sectionId);
+      return {
+        id: row.slotId,
+        sectionCode: section?.sectionCode ?? `Section ${row.sectionId}`,
+        subjectCode: section?.subjectCode ?? String(section?.subjectId ?? "Course"),
+        teacherName: row.teacherName ?? "Instructor",
+        room: row.room ?? "",
+        dayOfWeek: row.dayOfWeek,
+        timeSlot: `${String(row.startTime).slice(0, 5)} - ${String(row.endTime).slice(0, 5)}`,
+      };
+    });
+    return { slots, subjects };
+  });
+  const slots = timetable.data?.slots ?? [];
+  const subjects = timetable.data?.subjects ?? [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[{ label: "Weekly timetable" }]} />
       <div>
         <h1 className="text-2xl font-bold">My weekly timetable</h1>
-        <p className="text-sm text-muted-foreground">
-          Published class schedule for your section. Class times update when the administrator changes the timetable.
-        </p>
+        <p className="text-sm text-muted-foreground">Published class schedule from the live timetable.</p>
       </div>
-      <TimetableGrid
-        slots={slots}
-        subjects={store.subjects}
-        onCellClick={() => {}}
-        onSlotClick={() => {}}
-        readOnly
-      />
+      {timetable.loading ? <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">Loading timetable…</p> : timetable.error ? <p className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{timetable.error} <button className="ml-2 underline" onClick={timetable.retry}>Try again</button></p> : <TimetableGrid slots={slots} subjects={subjects} onCellClick={() => {}} onSlotClick={() => {}} readOnly />}
     </div>
   );
 }

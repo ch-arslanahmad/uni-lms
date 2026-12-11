@@ -2,24 +2,36 @@ import { Link } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { SimpleTable, type Column } from "../../components/SimpleTable";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
-import { useAdminStore } from "../../lib/adminStore";
-import { datesheetClassLabel, examTypeLabel, type ExamDatesheetEntry } from "../../mock/calendar";
-import { offerings } from "../../mock/student";
+import { useApiQuery } from "../../api/client";
+import { studentApi } from "../../api/student";
 
-const columns: Column<ExamDatesheetEntry>[] = [
-  { key: "examType", label: "Exam", render: (entry) => examTypeLabel(entry.examType) },
+interface DatesheetRow {
+  examDatesheetId: number;
+  examType: string;
+  subjectCode: string;
+  subjectTitle: string;
+  examDate: string;
+  dayOfWeek: string;
+  startTime: string;
+  endTime: string;
+  room: string;
+  classCode: string;
+}
+
+const columns: Column<DatesheetRow>[] = [
+  { key: "examType", label: "Exam", render: (entry) => entry.examType === "midterm" ? "Midterm" : "Final" },
   { key: "subjectCode", label: "Course" },
   { key: "subjectTitle", label: "Title" },
   { key: "examDate", label: "Date" },
   { key: "dayOfWeek", label: "Day" },
-  { key: "timeSlot", label: "Time" },
-  { key: "sectionId", label: "Class", render: (entry) => datesheetClassLabel(entry) },
+  { key: "startTime", label: "Time", render: (entry) => `${entry.startTime} - ${entry.endTime}` },
+  { key: "room", label: "Room" },
+  { key: "classCode", label: "Class" },
 ];
 
 export default function DatesheetPage({ standalone = false }: { standalone?: boolean }) {
-  const store = useAdminStore();
-  const mySectionIds = offerings.map((offering) => offering.sectionId);
-  const entries = store.examDatesheet.filter((entry) => mySectionIds.includes(entry.sectionId));
+  const datesheet = useApiQuery(() => studentApi.listDatesheet() as Promise<DatesheetRow[]>);
+  const entries = datesheet.data ?? [];
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6">
@@ -28,9 +40,7 @@ export default function DatesheetPage({ standalone = false }: { standalone?: boo
         <div>
           <h1 className="text-2xl font-bold">Midterm & final datesheet</h1>
           <p className="text-sm text-muted-foreground">
-            {store.datesheetPublished
-              ? "Published by the administrator. Teachers use the same dates as preparation deadlines."
-              : "The administrator has not published the datesheet yet."}
+            Published by the administrator. Teachers use the same dates as preparation deadlines.
           </p>
         </div>
         {standalone && (
@@ -40,9 +50,13 @@ export default function DatesheetPage({ standalone = false }: { standalone?: boo
         )}
       </div>
 
-      {!store.datesheetPublished ? (
+      {datesheet.loading ? (
+        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">Loading datesheet…</CardContent></Card>
+      ) : datesheet.error ? (
+        <Card><CardHeader><CardTitle>Could not load datesheet</CardTitle></CardHeader><CardContent className="space-y-3 text-sm text-muted-foreground"><p>{datesheet.error}</p><button className="text-blue-600 hover:underline" onClick={datesheet.retry}>Try again</button></CardContent></Card>
+      ) : entries.length === 0 ? (
         <Card>
-          <CardHeader><CardTitle>Not published yet</CardTitle></CardHeader>
+          <CardHeader><CardTitle>No published datesheet</CardTitle></CardHeader>
           <CardContent className="text-sm text-muted-foreground">
             Check back once the administrator releases the midterm and final schedule.
           </CardContent>
@@ -51,11 +65,7 @@ export default function DatesheetPage({ standalone = false }: { standalone?: boo
         <Card>
           <CardHeader><CardTitle>Scheduled papers</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {entries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No papers scheduled for your class yet.</p>
-            ) : (
-              <SimpleTable columns={columns} data={entries} paginated={false} />
-            )}
+            <SimpleTable columns={columns} data={entries} paginated={false} />
           </CardContent>
         </Card>
       )}
