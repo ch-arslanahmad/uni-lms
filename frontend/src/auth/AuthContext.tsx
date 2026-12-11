@@ -44,6 +44,7 @@ interface AuthValue {
   logout: () => Promise<void>;
 }
 
+const AUTH_SESSION_KEY = "uni-lms.authenticated";
 const AuthContext = createContext<AuthValue | null>(null);
 
 function normalizeUser(raw: BackendUser): AuthUser {
@@ -62,16 +63,20 @@ function normalizeUser(raw: BackendUser): AuthUser {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => localStorage.getItem(AUTH_SESSION_KEY) === "1");
 
   useEffect(() => {
+    if (localStorage.getItem(AUTH_SESSION_KEY) !== "1") return;
+
     http
       .get<BackendUser>("/api/auth/me")
       .then((me) => {
-        setUser(normalizeUser(me));
-        void hydrateAdminStore();
+        const signedIn = normalizeUser(me);
+        setUser(signedIn);
+        if (signedIn.role === Role.admin) void hydrateAdminStore();
       })
       .catch(() => {
+        localStorage.removeItem(AUTH_SESSION_KEY);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -85,8 +90,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login: async (loginId: string, password: string) => {
         const res = await http.post<AuthResponse>("/api/auth/login", { login: loginId, password });
         const normalized = normalizeUser(res.user);
+        localStorage.setItem(AUTH_SESSION_KEY, "1");
         setUser(normalized);
-        void hydrateAdminStore();
+        if (normalized.role === Role.admin) void hydrateAdminStore();
         return normalized;
       },
       logout: async () => {
@@ -94,6 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await http.post<void>("/api/auth/logout");
         } finally {
           setUser(null);
+          localStorage.removeItem(AUTH_SESSION_KEY);
           localStorage.removeItem("uni-lms.token");
         }
       },

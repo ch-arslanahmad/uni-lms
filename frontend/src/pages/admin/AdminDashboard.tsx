@@ -3,6 +3,7 @@
 import Dashboard from "../../components/Dashboard";
 import type { QuickAction, StatCardInfo, DepartmentRow } from "../../models";
 import { useAdminStore, departmentRowsWithCounts, teacherRows, studentRows } from "../../lib/adminStore";
+import { useAuth } from "../../auth/AuthContext";
 import { SimpleTable, type Column } from "../../components/SimpleTable";
 import { Building2, BookOpen, Upload, Users } from "lucide-react";
 
@@ -25,8 +26,8 @@ const departmentColumns: Column<DepartmentRow>[] = [
 
 function AdminDashboard() {
   const store = useAdminStore();
+  const { user } = useAuth();
   const departments = departmentRowsWithCounts(store);
-  const admin = store.users.find((u) => u.role === "admin") ?? store.users[0];
 
   const stats: StatCardInfo[] = [
     { value: departments.length, label: "Departments", href: "/admin/academics?tab=departments" },
@@ -37,12 +38,13 @@ function AdminDashboard() {
 
   return (
     <Dashboard
-      name={admin.name}
+      name={user?.fullName || user?.username || "Administrator"}
       subtitle="Admin Dashboard"
       stats={stats}
       quickActions={quickActions}
       tableSlot={
         <>
+          {store.apiError && <div role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{store.apiError}</div>}
           <h2 className="text-xl font-bold">Departments</h2>
           <SimpleTable
             columns={departmentColumns}
