@@ -2,6 +2,7 @@
 // Replacing mockApi.loadTeacherSnapshot with fetch() is the Phase 2 change.
 
 import { useEffect, useState } from "react";
+import { http } from "./http";
 import {
   teacherAssessments,
   teacherSubmissions,
@@ -104,20 +105,19 @@ export const mockApi = {
   },
 };
 
-// Phase 1 file storage: keep the real bytes as a data URL in the mock snapshot.
-// Phase 2 replaces this with an upload endpoint returning a stored file URL.
-export function fileToSubmissionFile(file: File): Promise<SubmissionFile> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve({
-      name: file.name,
-      mimeType: file.type || "application/octet-stream",
-      size: file.size,
-      url: String(reader.result),
-    });
-    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
-    reader.readAsDataURL(file);
-  });
+export async function fileToSubmissionFile(file: File): Promise<SubmissionFile> {
+  const form = new FormData();
+  form.append("file", file);
+  const uploaded = await http.post<{ id?: number; fileId?: number; fileName?: string; name?: string; mimeType?: string; size?: number; url?: string }>(
+    "/api/files",
+    form,
+  );
+  return {
+    name: uploaded.fileName ?? uploaded.name ?? file.name,
+    mimeType: uploaded.mimeType ?? (file.type || "application/octet-stream"),
+    size: uploaded.size ?? file.size,
+    url: uploaded.url ?? `/api/files/${uploaded.id ?? uploaded.fileId ?? ""}`,
+  };
 }
 
 export interface ApiQuery<T> {
