@@ -63,6 +63,8 @@ tags:
     description: Quizzes, papers and projects with questions and student attempts
   - name: Transfer
     description: Admin-only bulk CSV import, export and templates
+  - name: Reports
+    description: Section gradebooks, student transcripts and enrolment summaries
 security:
   - cookieAuth: []
 
@@ -2781,6 +2783,143 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/reports/sections/{sectionId}/gradebook:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    get:
+      tags: [Reports]
+      summary: Section gradebook with category and course results
+      description: >
+        One row per enrolled student with category percentages and the weighted
+        course result. Results appear whether or not the section has published
+        them; the teacher uses this view before publishing.
+      operationId: getSectionGradebook
+      responses:
+        "200":
+          description: The section gradebook
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSectionGradebook"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/reports/students/{studentId}/results:
+    parameters:
+      - $ref: "#/components/parameters/StudentId"
+    get:
+      tags: [Reports]
+      summary: Student results with semester GPAs and cumulative GPA
+      description: >
+        Only final courses in published sections are included. Each course is
+        listed with its weighted percentage and grade, then semester GPAs and
+        the cumulative GPA summarise them.
+      operationId: getStudentResults
+      responses:
+        "200":
+          description: The student's results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportStudentResults"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/reports/enrollment-summary:
+    get:
+      tags: [Reports]
+      summary: Student and teacher counts for each section
+      description: >
+        Administrative report. Optional filters narrow it by semester, program
+        or subject; sections with no students or teachers are still returned.
+      operationId: getEnrollmentSummary
+      parameters:
+        - name: semesterId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: programId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: subjectId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: One row per section
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReportEnrollmentRow"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/sections/{sectionId}/results/publish:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    post:
+      tags: [Reports]
+      summary: Publish a section's course results
+      description: Stamps the section as published; student-facing reports then include its final courses.
+      operationId: publishSectionResults
+      responses:
+        "200":
+          description: The section's publication state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSectionPublication"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/sections/{sectionId}/results/retract:
+    parameters:
+      - $ref: "#/components/parameters/SectionId"
+    post:
+      tags: [Reports]
+      summary: Retract a section's course results
+      description: Clears the publication stamp; its courses disappear from student-facing reports again.
+      operationId: retractSectionResults
+      responses:
+        "200":
+          description: The section's publication state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportSectionPublication"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     cookieAuth:
@@ -2802,6 +2941,13 @@ components:
         format: int64
     UserId:
       name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    StudentId:
+      name: studentId
       in: path
       required: true
       schema:
@@ -4741,3 +4887,207 @@ components:
           description: CSV column name, or file for a file-level problem
         message:
           type: string
+
+    ReportCategoryScore:
+      type: object
+      required: [categoryName, categoryPercent, itemsTotal]
+      properties:
+        categoryName:
+          type: string
+        categoryPercent:
+          type: number
+        itemsTotal:
+          type: integer
+          format: int64
+
+    ReportStudentGradebookRow:
+      type: object
+      required: [studentId, fullName, username, creditHours, coursePercent, gradeLetter, gradePoints, final, categories]
+      properties:
+        studentId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        username:
+          type: string
+        creditHours:
+          type: integer
+          format: int32
+        coursePercent:
+          type: number
+        gradeLetter:
+          type: string
+        gradePoints:
+          type: number
+        final:
+          type: boolean
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportCategoryScore"
+
+    ReportSectionGradebook:
+      type: object
+      required: [sectionId, sectionCode, students]
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        sectionCode:
+          type: string
+        semesterId:
+          type: integer
+          format: int64
+        subjectId:
+          type: integer
+          format: int64
+        programId:
+          type: integer
+          format: int64
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        students:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportStudentGradebookRow"
+
+    ReportCourseLine:
+      type: object
+      required: [sectionId, sectionCode, creditHours, coursePercent, gradeLetter, gradePoints, final]
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        sectionCode:
+          type: string
+        subjectCode:
+          type: string
+          nullable: true
+        subjectTitle:
+          type: string
+          nullable: true
+        semesterId:
+          type: integer
+          format: int64
+        semesterNo:
+          type: integer
+          format: int32
+          nullable: true
+        termName:
+          type: string
+          nullable: true
+        creditHours:
+          type: integer
+          format: int32
+        coursePercent:
+          type: number
+        gradeLetter:
+          type: string
+        gradePoints:
+          type: number
+        final:
+          type: boolean
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    ReportSemesterLine:
+      type: object
+      required: [semesterId, totalCredits, totalQualityPoints, semesterGpa]
+      properties:
+        semesterId:
+          type: integer
+          format: int64
+        semesterNo:
+          type: integer
+          format: int32
+          nullable: true
+        termName:
+          type: string
+          nullable: true
+        totalCredits:
+          type: integer
+          format: int64
+        totalQualityPoints:
+          type: number
+        semesterGpa:
+          type: number
+
+    ReportStudentResults:
+      type: object
+      required: [studentId, fullName, totalCredits, totalQualityPoints, cgpa, courses, semesters]
+      properties:
+        studentId:
+          type: integer
+          format: int64
+        fullName:
+          type: string
+        totalCredits:
+          type: integer
+          format: int64
+        totalQualityPoints:
+          type: number
+        cgpa:
+          type: number
+        courses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportCourseLine"
+        semesters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportSemesterLine"
+
+    ReportEnrollmentRow:
+      type: object
+      required: [sectionId, sectionCode, semesterId, subjectId, programId, enrolledStudents, assignedTeachers]
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        sectionCode:
+          type: string
+        semesterId:
+          type: integer
+          format: int64
+        subjectId:
+          type: integer
+          format: int64
+        programId:
+          type: integer
+          format: int64
+        subjectCode:
+          type: string
+          nullable: true
+        programCode:
+          type: string
+          nullable: true
+        termName:
+          type: string
+          nullable: true
+        enrolledStudents:
+          type: integer
+          format: int64
+        assignedTeachers:
+          type: integer
+          format: int64
+
+    ReportSectionPublication:
+      type: object
+      required: [sectionId]
+      properties:
+        sectionId:
+          type: integer
+          format: int64
+        resultsPublishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedBy:
+          type: integer
+          format: int64
+          nullable: true
