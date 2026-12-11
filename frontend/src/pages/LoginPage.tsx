@@ -32,9 +32,14 @@ function LoginPage() {
     setSubmitting(true);
     try {
       const signedIn = await login(loginId.trim(), password);
-      const destination =
-        next && next !== "/" ? next : signedIn.role === Role.admin ? "/" : `/${signedIn.role}`;
-      navigate(destination, { replace: true });
+      const roleHome = signedIn.role === Role.admin ? "/" : `/${signedIn.role}`;
+      const canUseNext =
+        next &&
+        next !== "/" &&
+        (signedIn.role === Role.admin
+          ? !next.startsWith("/student") && !next.startsWith("/teacher")
+          : next.startsWith(`/${signedIn.role}`));
+      navigate(canUseNext ? next : roleHome, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Failed to sign in.");
     } finally {
