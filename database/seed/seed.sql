@@ -292,12 +292,10 @@ JOIN user_account u
         || lpad(((((i - 1) * 7) % 120) + 1)::text, 3, '0');
 
 -- ---------------------------------------------------------------------------
--- enrollment extra (12): student026 in every results-published section that has
--- graded items, so one student carries a transcript across eight semesters with
--- a CGPA that matches no single semester. student026 is otherwise only in
--- SEC056, which has no graded items, so these rows are their whole transcript.
--- This runs before the submission and attempt seeds, which derive their rows
--- from enrollment.
+-- enrollment extra (14): add the published sections with graded items plus one
+-- additional course in each of semesters 7 and 8, giving student026 two courses
+-- in each semester number across the eight-semester transcript. These rows run
+-- before the submission and attempt seeds, which derive their rows from enrollment.
 -- ---------------------------------------------------------------------------
 INSERT INTO enrollment (section_id, student_id, enrolled_at)
 SELECT
@@ -307,8 +305,9 @@ SELECT
 FROM section sec
 JOIN user_account u
     ON u.username = 'student026'
-WHERE sec.section_code IN ('SEC005', 'SEC010', 'SEC015', 'SEC020', 'SEC025', 'SEC030',
-                           'SEC035', 'SEC040', 'SEC045', 'SEC050', 'SEC055', 'SEC060');
+WHERE sec.section_code IN ('SEC005', 'SEC009', 'SEC010', 'SEC015', 'SEC017', 'SEC020',
+                           'SEC025', 'SEC030', 'SEC035', 'SEC040', 'SEC045', 'SEC050',
+                           'SEC055', 'SEC060');
 
 -- ---------------------------------------------------------------------------
 -- teacher_section (200): one teacher per section, assigned by admin001
