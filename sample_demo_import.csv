@@ -1,0 +1,5 @@
+name,email,role,department_code
+Demo Student One,demo-student-001@student.example.edu,student,CS
+Demo Student Two,demo-student-002@student.example.edu,student,SE
+Demo Teacher,demo-teacher-001@teacher.example.edu,teacher,CS
+Demo Administrator,demo-admin-001@admin.example.edu,admin,
