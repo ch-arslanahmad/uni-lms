@@ -20,6 +20,25 @@ Spring Boot API between the React app and PostgreSQL.
 - Student-teacher Q&A is implemented: section-scoped questions with public/private visibility, an optional link to one assignment or assessment, and the assigned teacher's single reply; a question is resolved exactly when that reply exists.
 - Admin-only bulk CSV transfer is implemented: import, export and header-only templates for users, enrolments and subjects. Imports are all-or-nothing, and a user import returns one-time credentials in its JSON response.
 
+## Module 7 file storage
+
+- Files use SeaweedFS through its private S3-compatible API and the backend proxies both upload and download. Clients never receive bucket credentials or presigned URLs.
+- `POST /api/files` accepts multipart field `file` plus `parentType` and `parentId`; supported typed parents are `submission`, `assessment_attempt`, `assessment_answer`, `assessment`, and `learning_material`. `GET /api/files/{fileRecordId}` streams the bytes through the backend, and `DELETE` removes the record and object.
+- Allowed uploads are PDF, DOCX, CSV, Markdown, and plain text. The file route caps uploads at 2 MiB; the global 5 MiB multipart cap remains for CSV imports.
+- Storage configuration is environment-driven:
+
+| Environment variable           | Local Compose value     | Purpose                                                                  |
+| ------------------------------ | ----------------------- | ------------------------------------------------------------------------ |
+| `APP_STORAGE_ENDPOINT`         | `http://seaweedfs:8333` | S3-compatible endpoint seen by the backend container                     |
+| `APP_STORAGE_ACCESS_KEY`       | `admin`                 | Local S3 access key                                                      |
+| `APP_STORAGE_SECRET_KEY`       | `secret`                | Local S3 secret; replace outside local development                       |
+| `APP_STORAGE_BUCKET`           | `uni-files`             | Private bucket/container for objects                                     |
+| `APP_STORAGE_PATH_STYLE`       | `true`                  | Use `endpoint/bucket/key` addressing                                     |
+| `APP_STORAGE_REGION`           | `us-east-1`             | SDK signing-region label; SeaweedFS does not use it as a physical region |
+| `APP_STORAGE_MAX_UPLOAD_BYTES` | `2097152`               | Optional service default, 2 MiB                                          |
+
+Compose exposes SeaweedFS S3 on port `8333` and its master console on `9333`. Reconciliation must allow a grace period: the object write can happen before the `file_record` transaction commits.
+
 ## Rules
 
 - No SQL in controllers. Controllers → services → repositories.
@@ -62,16 +81,16 @@ Spring Boot API between the React app and PostgreSQL.
 
 Implementation follows dependency order. A module begins only after its prerequisites have been verified. Modules that share a session are built in the order listed.
 
-| Module                                                  | Scope                                                                       | Prerequisites |
-| ------------------------------------------------------- | --------------------------------------------------------------------------- | ------------- |
-| 0 Core sync                                             | Baseline schema and API alignment                                           | None          |
-| 1 Authentication and role-based access control          | Login, profile, and per-method authorization                                | 0             |
-| 2 Course content, timetable, and exam datesheet          | Proposal-aligned course content, recurring schedules, and admin-owned mid/final datesheet | 1 |
-| 3 Assessments, submissions, grading, and results          | Proposal-aligned assignments, assessments, submissions, grading, and result publication | 1, 2 |
-| 4 Student-teacher questions and answers                 | Section-scoped questions and replies                                        | 1             |
-| 5 CSV import and export                                 | Bulk transfer of users, subjects, and enrollments                           | 0, 1          |
-| 6 Reports, transcript, and CGPA                         | Administrative and student reports                                          | 1, 3          |
-| 7 Object storage and file handling                       | SeaweedFS S3 object storage and file attachments                            | 2, 3, 5, 6    |
+| Module                                           | Scope                                                                                     | Prerequisites |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------- | ------------- |
+| 0 Core sync                                      | Baseline schema and API alignment                                                         | None          |
+| 1 Authentication and role-based access control   | Login, profile, and per-method authorization                                              | 0             |
+| 2 Course content, timetable, and exam datesheet  | Proposal-aligned course content, recurring schedules, and admin-owned mid/final datesheet | 1             |
+| 3 Assessments, submissions, grading, and results | Proposal-aligned assignments, assessments, submissions, grading, and result publication   | 1, 2          |
+| 4 Student-teacher questions and answers          | Section-scoped questions and replies                                                      | 1             |
+| 5 CSV import and export                          | Bulk transfer of users, subjects, and enrollments                                         | 0, 1          |
+| 6 Reports, transcript, and CGPA                  | Administrative and student reports                                                        | 1, 3          |
+| 7 Object storage and file handling               | SeaweedFS S3 object storage and file attachments                                          | 2, 3, 5, 6    |
 
 Module 3 follows Module 2 because its paper midterm/final assessments and course workflows depend on the proposal-aligned academic schedule. The datesheet is not generated from assessments: a paper exam needs no submission record, so assessments cannot be its source. There is no persisted semester publication flag; the centrally administered `exam_datesheet` table is the datesheet source of truth.
 
@@ -107,22 +126,22 @@ curl -b /tmp/admin.jar -o /dev/null -w '%{http_code}\n' http://localhost:8080/ap
 
 ## Authorization matrix
 
-| Resource                                                      | Read                                                                                                       | Write (POST / PUT / DELETE) |
-| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------- |
-| departments, programs, subjects, program_curricula, semesters | any authenticated role                                                                                     | admin only                  |
-| users                                                         | admin only                                                                                                 | admin only                  |
-| sections | admin: every section; teacher: the sections assigned to them; student: the sections they are enrolled in | admin only |
-| teacher_sections                                              | admin, and the teacher named in the row                                                                    | admin only                  |
-| enrollments                                                   | admin, the student named in the row, or a teacher of its section                                           | admin only                  |
-| announcements, learning materials, calendar events             | admin, assigned teacher, or enrolled student                                                               | assigned teacher for its section |
-| class schedules                                                | admin, assigned teacher, or enrolled student                                                               | admin only                  |
-| exam datesheet                                                  | public: published entries only; admin: all rows                                                           | admin only                  |
-| questions, question replies                                      | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
-| transfer import/export/templates                                  | admin only                                                                                                | admin only |
-| section gradebooks                                                | admin, and the teacher assigned to the section                                                           | none; read-only report |
-| student results, transcripts and CGPA                             | the student themselves, or an admin                                                                       | none; read-only report |
-| enrolment summary                                                 | admin only                                                                                                | none; read-only report |
-| section result publication                                        | admin, and the teacher assigned to the section                                                           | admin, or the teacher assigned to the section |
+| Resource                                                      | Read                                                                                                     | Write (POST / PUT / DELETE)                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| departments, programs, subjects, program_curricula, semesters | any authenticated role                                                                                   | admin only                                      |
+| users                                                         | admin only                                                                                               | admin only                                      |
+| sections                                                      | admin: every section; teacher: the sections assigned to them; student: the sections they are enrolled in | admin only                                      |
+| teacher_sections                                              | admin, and the teacher named in the row                                                                  | admin only                                      |
+| enrollments                                                   | admin, the student named in the row, or a teacher of its section                                         | admin only                                      |
+| announcements, learning materials, calendar events            | admin, assigned teacher, or enrolled student                                                             | assigned teacher for its section                |
+| class schedules                                               | admin, assigned teacher, or enrolled student                                                             | admin only                                      |
+| exam datesheet                                                | public: published entries only; admin: all rows                                                          | admin only                                      |
+| questions, question replies                                   | admin, assigned teacher, or enrolled student (students see public questions plus their own private ones) | enrolled student asks; assigned teacher replies |
+| transfer import/export/templates                              | admin only                                                                                               | admin only                                      |
+| section gradebooks                                            | admin, and the teacher assigned to the section                                                           | none; read-only report                          |
+| student results, transcripts and CGPA                         | the student themselves, or an admin                                                                      | none; read-only report                          |
+| enrolment summary                                             | admin only                                                                                               | none; read-only report                          |
+| section result publication                                    | admin, and the teacher assigned to the section                                                           | admin, or the teacher assigned to the section   |
 
 A `section` is one course taught to one class group in a term; see `../database/README.md` for the vocabulary. `teacher_section` therefore records "this teacher teaches this course to this class group", not a class-adviser role.
 
