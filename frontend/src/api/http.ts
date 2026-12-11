@@ -11,6 +11,14 @@ export class ApiError extends Error {
   }
 }
 
+export interface BinaryResponse {
+  blob: Blob;
+  contentType: string | null;
+  contentDisposition: string | null;
+  filename: string | null;
+  headers: Headers;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -95,6 +103,55 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.text()) as unknown as T;
 }
 
+function filenameFromContentDisposition(value: string | null): string | null {
+  if (!value) return null;
+
+  const encoded = value.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.replace(/^"|"$/g, ""));
+    } catch {
+      return encoded.replace(/^"|"$/g, "");
+    }
+  }
+
+  const plain = value.match(/(?:^|;)\s*filename="?([^";]+)"?/i)?.[1];
+  return plain ? plain.trim() : null;
+}
+
+async function requestBinary(path: string, init: RequestInit = {}): Promise<BinaryResponse> {
+  const headers = new Headers(init.headers);
+
+  let res: Response;
+  try {
+    res = await fetch(path, { ...init, headers, credentials: "include" });
+  } catch {
+    throw new ApiError(0, "Unable to connect to the server. Please check your connection.");
+  }
+
+  if (!res.ok) {
+    let message = friendlyStatusMessage(res.status);
+    let code: string | undefined;
+    try {
+      const err = await res.json();
+      if (err?.message && typeof err.message === "string") message = err.message;
+      if (err?.code) code = err.code;
+    } catch {
+      // Keep the friendly status message for non-JSON error responses.
+    }
+    throw new ApiError(res.status, message, code);
+  }
+
+  const contentDisposition = res.headers.get("content-disposition");
+  return {
+    blob: await res.blob(),
+    contentType: res.headers.get("content-type"),
+    contentDisposition,
+    filename: filenameFromContentDisposition(contentDisposition),
+    headers: res.headers,
+  };
+}
+
 export const http = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
@@ -113,4 +170,5 @@ export const http = {
       body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
     }),
   delete: <T = void>(path: string) => request<T>(path, { method: "DELETE" }),
+  download: (path: string) => requestBinary(path),
 };

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { getToken, http, setToken } from "../api/http";
+import { http } from "../api/http";
 import { Skeleton } from "../components/ui/skeleton";
 import { hydrateAdminStore } from "../lib/adminStore";
 import { Role } from "../models";
@@ -62,14 +62,9 @@ function normalizeUser(raw: BackendUser): AuthUser {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [loading, setLoading] = useState<boolean>(() => Boolean(getToken()));
+  const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setLoading(false);
-      return;
-    }
     http
       .get<BackendUser>("/api/auth/me")
       .then((me) => {
@@ -77,7 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void hydrateAdminStore();
       })
       .catch(() => {
-        setToken(null);
         setUser(null);
       })
       .finally(() => setLoading(false));
@@ -90,14 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login: async (loginId: string, password: string) => {
         const res = await http.post<AuthResponse>("/api/auth/login", { login: loginId, password });
-        setToken(res.accessToken);
         const normalized = normalizeUser(res.user);
         setUser(normalized);
         void hydrateAdminStore();
         return normalized;
       },
       logout: () => {
-        setToken(null);
         setUser(null);
       },
     }),
