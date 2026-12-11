@@ -517,8 +517,8 @@ export interface IngestError {
 
 const EXPECTED_HEADERS: Record<CsvDataType, string[]> = {
   users: ["name", "email", "role", "department_code"],
-  enrolments: ["student_roll_no", "term_name", "class_section_code"],
-  courses: ["subject_code", "title", "department_code", "credit_hours"],
+  enrollments: ["student_roll_no", "term_name", "class_section_code"],
+  subjects: ["subject_code", "title", "department_code", "credit_hours"],
 };
 
 /** "role (student|teacher|admin)" → "role" */
@@ -567,7 +567,7 @@ export function validateIngest(
       if (!deptOk) fail(`Unknown department "${dept || "(empty)"}".`);
     }
 
-    if (type === "enrolments") {
+    if (type === "enrollments") {
       const roll = col(row, "student_roll_no");
       const term = col(row, "term_name");
       const sectionCode = col(row, "class_section_code").toUpperCase();
@@ -601,7 +601,7 @@ export function validateIngest(
       seenEnrolments.add(key);
     }
 
-    if (type === "courses") {
+    if (type === "subjects") {
       const code = col(row, "subject_code").toUpperCase();
       const title = col(row, "title");
       const dept = col(row, "department_code").toUpperCase();
@@ -644,7 +644,7 @@ export function applyIngest(
     commit({ ...state, users: [...state.users, ...additions] });
   }
 
-  if (type === "enrolments") {
+  if (type === "enrollments") {
     const additions: EnrolmentRow[] = rows.map((row, idx) => {
       const sectionCode = col(row, "class_section_code").toUpperCase();
       return {
@@ -658,7 +658,7 @@ export function applyIngest(
     commit({ ...state, enrolments: [...state.enrolments, ...additions] });
   }
 
-  if (type === "courses") {
+  if (type === "subjects") {
     const additions: SubjectRow[] = rows.map((row, idx) => ({
       id: nextId(state.subjects) + idx,
       code: col(row, "subject_code").toUpperCase(),
@@ -683,18 +683,18 @@ export function exportIngestData(
         headers: EXPECTED_HEADERS.users,
         rows: s.users.map((u) => [u.name, u.email, u.role, u.department]),
       };
-    case "enrolments":
+    case "enrollments":
       return {
-        headers: EXPECTED_HEADERS.enrolments,
+        headers: EXPECTED_HEADERS.enrollments,
         rows: s.enrolments.map((e) => [
           e.studentId,
           e.semester,
           enrolmentSectionCode(e, s),
         ]),
       };
-    case "courses":
+    case "subjects":
       return {
-        headers: EXPECTED_HEADERS.courses,
+        headers: EXPECTED_HEADERS.subjects,
         rows: s.subjects.map((sub) => [sub.code, sub.title, sub.departmentCode, sub.creditHours]),
       };
   }

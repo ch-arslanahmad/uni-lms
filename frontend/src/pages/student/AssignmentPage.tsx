@@ -179,12 +179,7 @@ function AssignmentPage() {
             <p className="text-xl font-bold">{activity.score?.toFixed(2)} / {activity.max.toFixed(2)}</p>
             <p>Graded on 2026-09-12 14:30</p>
             <p>Good structure - ensure every claim is backed by your SQL output.</p>
-            <p>
-              Graded by{" "}
-              <Link to={`/student/teachers/${offering?.instructorId ?? 3}`} className="text-blue-600 hover:underline">
-                Imran Razzaq
-              </Link>
-            </p>
+            <p>Graded by Imran Razzaq</p>
           </CardContent>
         </Card>
       )}

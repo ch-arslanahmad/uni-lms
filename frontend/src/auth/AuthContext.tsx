@@ -1,38 +1,100 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
+import { getToken, http, setToken } from "../api/http";
 import { Role } from "../models";
 
-const STORAGE_KEY = "uni-lms.role";
+export interface AuthUser {
+  id: number;
+  username: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  departmentId?: number | null;
+  programId?: number | null;
+  active?: boolean;
+}
+
+interface BackendUser {
+  id?: number;
+  userId?: number;
+  username: string;
+  email: string;
+  fullName: string;
+  role: string;
+  departmentId?: number | null;
+  programId?: number | null;
+  active?: boolean;
+}
+
+interface AuthResponse {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  user: BackendUser;
+}
 
 interface AuthValue {
   role: Role | null;
-  login: (role: Role) => void;
+  user: AuthUser | null;
+  loading: boolean;
+  login: (login: string, password: string) => Promise<AuthUser>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-function readStoredRole(): Role | null {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  return Object.values(Role).includes(raw as Role) ? (raw as Role) : null;
+function normalizeUser(raw: BackendUser): AuthUser {
+  const roleLower = (raw.role || "").toLowerCase() as Role;
+  return {
+    id: raw.id ?? raw.userId ?? 0,
+    username: raw.username,
+    email: raw.email,
+    fullName: raw.fullName,
+    role: Object.values(Role).includes(roleLower) ? roleLower : Role.student,
+    departmentId: raw.departmentId,
+    programId: raw.programId,
+    active: raw.active,
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [role, setRole] = useState<Role | null>(readStoredRole);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState<boolean>(() => Boolean(getToken()));
+
+  useEffect(() => {
+    const token = getToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    http
+      .get<BackendUser>("/api/auth/me")
+      .then((me) => setUser(normalizeUser(me)))
+      .catch(() => {
+        setToken(null);
+        setUser(null);
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const value = useMemo<AuthValue>(
     () => ({
-      role,
-      login: (nextRole) => {
-        localStorage.setItem(STORAGE_KEY, nextRole);
-        setRole(nextRole);
+      role: user?.role ?? null,
+      user,
+      loading,
+      login: async (loginId: string, password: string) => {
+        const res = await http.post<AuthResponse>("/api/auth/login", { login: loginId, password });
+        setToken(res.accessToken);
+        const normalized = normalizeUser(res.user);
+        setUser(normalized);
+        return normalized;
       },
       logout: () => {
-        localStorage.removeItem(STORAGE_KEY);
-        setRole(null);
+        setToken(null);
+        setUser(null);
       },
     }),
-    [role],
+    [user, loading],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -46,8 +108,15 @@ export function useAuth(): AuthValue {
 
 // Returns a redirect element when the signed-in role cannot open this area.
 export function useRequireRole(role: Role): ReactNode {
-  const { role: currentRole } = useAuth();
+  const { role: currentRole, loading } = useAuth();
   const location = useLocation();
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-slate-500">
+        Loading session...
+      </div>
+    );
+  }
   if (currentRole === role) return null;
   const next = encodeURIComponent(`${location.pathname}${location.search}`);
   return <Navigate to={`/login?next=${next}`} replace />;

@@ -1,62 +1,116 @@
-import { GraduationCap, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { UsersRound } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { ApiError } from "../api/http";
 import { Button } from "../components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
 import { Role } from "../models";
 
-const ROLES = [
-  { role: Role.student, label: "Student", icon: UserRound, description: "View courses, submit work, check results." },
-  { role: Role.teacher, label: "Teacher", icon: GraduationCap, description: "Manage sections, grading and questions." },
-  { role: Role.admin, label: "Super Admin", icon: ShieldCheck, description: "Maintain academic structure and users." },
+const DEMO_ACCOUNTS = [
+  { label: "Admin", username: "admin001" },
+  { label: "Teacher", username: "teacher001" },
+  { label: "Student", username: "student001" },
 ];
 
 function LoginPage() {
-  const { role, login, logout } = useAuth();
+  const { role, user, login, logout } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next");
 
-  function signIn(selected: Role) {
-    login(selected);
-    // "/" is the admin home; other roles would bounce straight back to login.
-    const destination = next && next !== "/" ? next : (selected === Role.admin ? "/" : `/${selected}`);
-    navigate(destination, { replace: true });
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const signedIn = await login(loginId.trim(), password);
+      const destination =
+        next && next !== "/" ? next : signedIn.role === Role.admin ? "/" : `/${signedIn.role}`;
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Failed to sign in.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-slate-50 px-4 py-12">
+    <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-50 px-4 py-12">
       <div className="flex items-center gap-2 text-xl font-bold">
         <UsersRound className="size-6 text-blue-500" aria-hidden="true" />
         Uni LMS
       </div>
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Choose your role</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Phase 1 role picker. Real credentials are handled by the Spring API in Phase 2.
-        </p>
-      </div>
-      <div className="grid w-full max-w-3xl gap-4 sm:grid-cols-3">
-        {ROLES.map(({ role: option, label, icon: Icon, description }) => (
-          <Card key={option} className={role === option ? "border-blue-400 ring-2 ring-blue-500/20" : ""}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Icon className="size-4 text-blue-500" aria-hidden="true" />
-                {label}
-              </CardTitle>
-              <CardDescription>{description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full" size="sm" onClick={() => signIn(option)}>
-                Continue as {label}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {role && (
+
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle>Sign in</CardTitle>
+          <CardDescription>Enter your university username or email and password.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="login">Username or Email</Label>
+              <Input
+                id="login"
+                type="text"
+                autoComplete="username"
+                placeholder="e.g. admin001"
+                value={loginId}
+                onChange={(e) => setLoginId(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Password</Label>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Signing in..." : "Sign in"}
+            </Button>
+          </form>
+
+          <div className="mt-5 border-t pt-4">
+            <p className="mb-2 text-xs text-slate-500">Demo accounts (password: Pass@123):</p>
+            <div className="flex flex-wrap gap-2">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <Button
+                  key={acc.username}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setLoginId(acc.username);
+                    setPassword("Pass@123");
+                  }}
+                >
+                  {acc.label} ({acc.username})
+                </Button>
+              ))}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {role && user && (
         <Button variant="ghost" size="sm" onClick={logout}>
-          Sign out (currently {role})
+          Sign out ({user.username} · {role})
         </Button>
       )}
     </div>

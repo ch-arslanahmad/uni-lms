@@ -1,4 +1,4 @@
-export type CsvDataType = "users" | "enrolments" | "courses";
+export type CsvDataType = "users" | "enrollments" | "subjects";
 
 export interface DataOption {
   id: CsvDataType;
@@ -17,17 +17,17 @@ export const csvDataOptions: DataOption[] = [
     sampleFilename: "users_template.csv",
   },
   {
-    id: "enrolments",
-    title: "Student Section Enrolments",
-    description: "Batch enrol students into class sections for an academic term.",
+    id: "enrollments",
+    title: "Student Section Enrollments",
+    description: "Batch enroll students into class sections for an academic term.",
     columns: ["student_roll_no", "term_name", "class_section_code"],
-    sampleFilename: "enrolments_template.csv",
+    sampleFilename: "enrollments_template.csv",
   },
   {
-    id: "courses",
+    id: "subjects",
     title: "Course Catalog & Subjects",
     description: "Master list of subjects, credit hours, and offering departments.",
     columns: ["subject_code", "title", "department_code", "credit_hours"],
-    sampleFilename: "courses_template.csv",
+    sampleFilename: "subjects_template.csv",
   },
 ];

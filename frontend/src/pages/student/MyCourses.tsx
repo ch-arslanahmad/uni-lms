@@ -62,15 +62,7 @@ function MyCourses() {
     {
       key: "instructorId",
       label: "Instructor",
-      render: (c) => (
-        <Link
-          to={`/student/teachers/${c.instructorId}`}
-          className="text-blue-600 hover:underline"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <TeacherBadge teacherId={c.instructorId} />
-        </Link>
-      ),
+      render: (c) => <TeacherBadge teacherId={c.instructorId} />,
     },
     { key: "status", label: "Status", render: (c) => <span className="capitalize">{c.status.replace("-", " ")}</span> },
     {
@@ -137,9 +129,9 @@ function MyCourses() {
               </CardHeader>
               <CardContent className="space-y-3">
                 <p className="text-xs text-muted-foreground">{course.term} - <span className="capitalize">{course.status.replace("-", " ")}</span></p>
-                <Link to={`/student/teachers/${course.instructorId}`} className="text-sm text-blue-600 hover:underline">
+                <div className="text-sm">
                   <TeacherBadge teacherId={course.instructorId} />
-                </Link>
+                </div>
               </CardContent>
               <CardFooter className="mt-auto">
                 <Link to={`/student/courses/${course.offeringId}`} className="w-full">
