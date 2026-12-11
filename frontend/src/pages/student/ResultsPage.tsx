@@ -1,116 +1,24 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Breadcrumbs from "../../components/student/Breadcrumbs";
 import { StatMetric } from "../../components/StatMetric";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "../../components/ui/card";
 import { SimpleTable, type Column } from "../../components/SimpleTable";
-import { courseResults, resultSemesters, offerings, type CourseResult } from "../../mock/student";
-import {
-  areResultsPublished,
-  calculatePublishedCgpa,
-  calculatePublishedSemesterGpa,
-  publishedCourseResults,
-} from "../../api";
+import { studentApi, type StudentResultCourse, type StudentResults } from "../../api/student";
+import { useAuth } from "../../auth/AuthContext";
 
-const columns: Column<CourseResult>[] = [
-  {
-    key: "code",
-    label: "Course",
-    render: (r) => (
-      <div>
-        <p className="font-medium">{r.code}</p>
-        <p className="text-xs text-muted-foreground">{r.title}</p>
-      </div>
-    ),
-  },
-  { key: "credits", label: "Credits" },
-  {
-    key: "percentage",
-    label: "Total",
-    render: (r) => (!areResultsPublished(r.sectionId) || r.percentage === null ? "—" : `${r.percentage}%`),
-  },
-  { key: "letter", label: "Grade", render: (r) => (areResultsPublished(r.sectionId) ? r.letter : "—") },
-  {
-    key: "gradePoints",
-    label: "Grade points",
-    render: (r) => (!areResultsPublished(r.sectionId) || r.gradePoints === null ? "—" : r.gradePoints.toFixed(2)),
-  },
-  {
-    key: "status",
-    label: "Status",
-    render: (r) => {
-      if (r.status === "in-progress") return <span className="text-amber-600">In progress</span>;
-      if (!areResultsPublished(r.sectionId)) return <span className="text-amber-600">Awaiting publication</span>;
-      return <span className="text-emerald-600">Completed</span>;
-    },
-  },
-  {
-    key: "offeringId",
-    label: "Details",
-    render: (r) =>
-      offerings.some((o) => o.offeringId === r.offeringId) ? (
-        <Link to={`/student/courses/${r.offeringId}?view=grades`} className="text-blue-600 hover:underline">
-          View
-        </Link>
-      ) : (
-        <span className="text-muted-foreground">—</span>
-      ),
-  },
+const columns: Column<StudentResultCourse>[] = [
+  { key: "sectionCode", label: "Course", render: (r) => <div><p className="font-medium">{r.subjectCode ?? r.sectionCode}</p><p className="text-xs text-muted-foreground">{r.subjectTitle ?? ""}</p></div> },
+  { key: "creditHours", label: "Credits" }, { key: "coursePercent", label: "Total", render: (r) => `${r.coursePercent}%` }, { key: "gradeLetter", label: "Grade" },
+  { key: "gradePoints", label: "Grade points", render: (r) => r.gradePoints.toFixed(2) }, { key: "final", label: "Status", render: (r) => r.final ? <span className="text-emerald-600">Completed</span> : <span className="text-amber-600">In progress</span> },
+  { key: "sectionId", label: "Details", render: (r) => <Link to={`/student/courses/${r.sectionId}?view=grades`} className="text-blue-600 hover:underline">View</Link> },
 ];
 
 function ResultsPage() {
-  const semesters = useMemo(() => resultSemesters(), []);
-  const [selected, setSelected] = useState<number>(semesters[semesters.length - 1] ?? 1);
-  const cgpa = calculatePublishedCgpa();
-  const semesterGpa = calculatePublishedSemesterGpa(selected);
-  const rows = courseResults.filter((r) => r.semester === selected);
-  const published = publishedCourseResults();
-  const completedCredits = published
-    .filter((r) => r.status === "completed")
-    .reduce((sum, r) => sum + r.credits, 0);
-
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      <Breadcrumbs items={[{ label: "Results" }]} />
-      <div>
-        <h1 className="text-2xl font-bold">Results</h1>
-        <p className="text-sm text-muted-foreground">View your grades by semester, semester GPA, and overall CGPA.</p>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatMetric label="CGPA" value={cgpa === null ? "—" : cgpa.toFixed(2)} highlight />
-        <StatMetric label="Semester GPA" value={semesterGpa === null ? "In progress" : semesterGpa.toFixed(2)} />
-        <StatMetric label="Completed courses" value={published.filter((r) => r.status === "completed").length} />
-        <StatMetric label="Credits earned" value={completedCredits} />
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {semesters.map((semester) => (
-          <Button
-            key={semester}
-            size="sm"
-            variant={selected === semester ? "default" : "outline"}
-            onClick={() => setSelected(semester)}
-          >
-            Semester {semester}
-          </Button>
-        ))}
-      </div>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
-          <CardTitle>Semester {selected}</CardTitle>
-          <div className="text-sm text-muted-foreground">
-            GPA: <span className="font-semibold text-foreground">{semesterGpa === null ? "In progress" : semesterGpa.toFixed(2)}</span>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <SimpleTable columns={columns} data={rows} searchable={false} searchKeys={["code", "title"]} />
-        </CardContent>
-      </Card>
-    </div>
-  );
+  const { user } = useAuth(); const [results, setResults] = useState<StudentResults | null>(null); const [selected, setSelected] = useState<number | null>(null); const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (!user) return; studentApi.getResults(user.id).then((value) => { setResults(value); setSelected(value.semesters.at(-1)?.semesterId ?? null); }).catch(() => setError("Results could not be loaded.")); }, [user]);
+  const semester = results?.semesters.find((item) => item.semesterId === selected); const rows = results?.courses.filter((item) => item.semesterId === selected) ?? [];
+  return <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6"><Breadcrumbs items={[{ label: "Results" }]} /><div><h1 className="text-2xl font-bold">Results</h1><p className="text-sm text-muted-foreground">View your grades by semester, semester GPA, and overall CGPA.</p></div>{error && <p className="text-sm text-red-600">{error}</p>}<div className="grid grid-cols-2 gap-4 lg:grid-cols-4"><StatMetric label="CGPA" value={results ? results.cgpa.toFixed(2) : "—"} highlight /><StatMetric label="Semester GPA" value={semester ? semester.semesterGpa.toFixed(2) : "—"} /><StatMetric label="Completed courses" value={results?.courses.filter((r) => r.final).length ?? 0} /><StatMetric label="Credits earned" value={results?.totalCredits ?? 0} /></div><div className="flex flex-wrap gap-2">{(results?.semesters ?? []).map((item) => <Button key={item.semesterId} size="sm" variant={selected === item.semesterId ? "default" : "outline"} onClick={() => setSelected(item.semesterId)}>Semester {item.semesterNo ?? item.semesterId}</Button>)}</div><Card><CardHeader className="flex flex-row items-center justify-between gap-4"><CardTitle>Semester {semester?.semesterNo ?? selected ?? "—"}</CardTitle><div className="text-sm text-muted-foreground">GPA: <span className="font-semibold text-foreground">{semester ? semester.semesterGpa.toFixed(2) : "—"}</span></div></CardHeader><CardContent><SimpleTable columns={columns} data={rows} searchable={false} searchKeys={["sectionCode", "subjectCode", "subjectTitle"]} /></CardContent></Card></div>;
 }
-
 export default ResultsPage;
