@@ -26,19 +26,34 @@ export interface StudentQuestionsContext {
   unreadCount: number;
 }
 
+const READ_QUESTIONS_KEY = "uni-lms.student.readQuestions";
+
+function loadReadMap(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(READ_QUESTIONS_KEY) || "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
 function StudentLayout() {
   const guard = useRequireRole(Role.student);
   const student = students.find((s) => s.id === currentStudentId);
-  const [questions, setQuestions] = useState<StudentQuestion[]>(seedQuestions);
+  const [questions, setQuestions] = useState<StudentQuestion[]>(() => {
+    const readMap = loadReadMap();
+    return seedQuestions.map((q) => (readMap[q.id] && !q.readAt ? { ...q, readAt: readMap[q.id] } : q));
+  });
   const unreadCount = questions.filter((q) => q.answer && !q.readAt).length;
 
   async function markRead(id: string) {
-    // Mock endpoint: sets read_at for this question only after "request" succeeds.
-    await Promise.resolve();
+    const now = new Date().toISOString();
+    const readMap = loadReadMap();
+    readMap[id] = now;
+    localStorage.setItem(READ_QUESTIONS_KEY, JSON.stringify(readMap));
     setQuestions((prev) =>
       prev.map((q) =>
         q.id === id && q.answer && !q.readAt
-          ? { ...q, readAt: new Date().toISOString() }
+          ? { ...q, readAt: now }
           : q,
       ),
     );
