@@ -20,11 +20,13 @@ export interface StudentQuestionsContext {
   unreadCount: number;
 }
 
-const READ_QUESTIONS_KEY = "uni-lms.student.readQuestions";
+function readQuestionsKey(userId: number | undefined) {
+  return `uni-lms.student.readQuestions.${userId ?? "anonymous"}`;
+}
 
-function loadReadMap(): Record<string, string> {
+function loadReadMap(userId: number | undefined): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(READ_QUESTIONS_KEY) || "{}") as Record<string, string>;
+    return JSON.parse(localStorage.getItem(readQuestionsKey(userId)) || "{}") as Record<string, string>;
   } catch {
     return {};
   }
@@ -37,7 +39,7 @@ function StudentLayout() {
   const questionsQuery = useApiQuery(async () => {
     const sections = await studentApi.listSections();
     const groups = await Promise.all(sections.map((section) => studentApi.listQuestions(section.sectionId)));
-    const readMap = loadReadMap();
+    const readMap = loadReadMap(user?.id);
     return groups.flat().filter((row) => row.studentId === user?.id).map((row): StudentQuestion => {
       const section = sections.find((item) => item.sectionId === row.sectionId);
       const contextTo = row.assignmentId
@@ -61,7 +63,7 @@ function StudentLayout() {
       };
     });
   }, [user?.id], Boolean(user));
-  const readMap = loadReadMap();
+  const readMap = loadReadMap(user?.id);
   const questions = (questionsQuery.data ?? []).map((question) => ({
     ...question,
     readAt: question.readAt ?? readMap[question.id],
@@ -71,9 +73,9 @@ function StudentLayout() {
 
   async function markRead(id: string) {
     const now = new Date().toISOString();
-    const readMap = loadReadMap();
+    const readMap = loadReadMap(user?.id);
     readMap[id] = now;
-    localStorage.setItem(READ_QUESTIONS_KEY, JSON.stringify(readMap));
+    localStorage.setItem(readQuestionsKey(user?.id), JSON.stringify(readMap));
     setReadVersion((version) => version + 1);
   }
 
@@ -117,7 +119,7 @@ function StudentLayout() {
   if (guard) return <>{guard}</>;
 
   return (
-    <AppShell>
+    <AppShell pendingQuestionsCount={unreadCount}>
       <Outlet
         context={{
           questions,

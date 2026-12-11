@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { Outlet } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 import { AppShell } from "../AppShell";
 import { LoadingState, ErrorState } from "../AsyncStates";
-import { useRequireRole } from "../../auth/AuthContext";
+import { useAuth, useRequireRole } from "../../auth/AuthContext";
 import { Role } from "../../models";
 import {
   useApiQuery,
@@ -44,9 +44,24 @@ export interface TeacherContext {
   resultStates: SectionResultState[];
   setResultStates: React.Dispatch<React.SetStateAction<SectionResultState[]>>;
 }
+
+function readQuestionsKey(userId: number | undefined) {
+  return `uni-lms.teacher.readQuestions.${userId ?? "anonymous"}`;
+}
+
+function loadReadQuestionIds(userId: number | undefined): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(readQuestionsKey(userId)) || "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
 function TeacherLayout() {
   const guard = useRequireRole(Role.teacher);
-  const snapshot = useApiQuery(loadTeacherSnapshot);
+  const { user } = useAuth();
+  const location = useLocation();
+  const snapshot = useApiQuery(loadTeacherSnapshot, [user?.id], user?.role === Role.teacher);
 
   const [assessments, setAssessments] = useState<TeacherAssessment[]>([]);
   const [submissions, setSubmissions] = useState<TeacherSubmission[]>([]);
@@ -59,6 +74,24 @@ function TeacherLayout() {
   const [assessmentAnswers, setAssessmentAnswers] = useState<AssessmentAnswer[]>([]);
   const [categories, setCategories] = useState<GradeCategory[]>([]);
   const [resultStates, setResultStates] = useState<SectionResultState[]>([]);
+  const [readQuestionIds, setReadQuestionIds] = useState<Set<string>>(() => loadReadQuestionIds(user?.id));
+
+  const markQuestionsRead = useCallback((ids: string[]) => {
+    const next = loadReadQuestionIds(user?.id);
+    ids.forEach((id) => next.add(id));
+    localStorage.setItem(readQuestionsKey(user?.id), JSON.stringify([...next]));
+    setReadQuestionIds(next);
+  }, [user?.id]);
+
+  useEffect(() => {
+    setReadQuestionIds(loadReadQuestionIds(user?.id));
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (location.pathname === "/teacher/questions" && snapshot.data) {
+      markQuestionsRead(snapshot.data.questions.map((question) => question.id));
+    }
+  }, [location.pathname, markQuestionsRead, snapshot.data]);
 
   useEffect(() => {
     if (!snapshot.data) return;
@@ -76,12 +109,14 @@ function TeacherLayout() {
     setResultStates(data.resultStates);
   }, [snapshot.data]);
 
+  const pendingQuestionsCount = snapshot.data?.questions.filter((question) => !readQuestionIds.has(question.id)).length ?? 0;
+
   if (guard) return <>{guard}</>;
   if (snapshot.error) return <ErrorState message={snapshot.error} onRetry={snapshot.retry} />;
   if (snapshot.loading || !snapshot.data) return <LoadingState label="Loading teacher workspace…" />;
 
   return (
-    <AppShell>
+    <AppShell pendingQuestionsCount={pendingQuestionsCount}>
       <Outlet context={{
             assessments, setAssessments,
             submissions, setSubmissions,

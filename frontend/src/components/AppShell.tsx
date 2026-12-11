@@ -5,13 +5,15 @@ import Navbar from "./Navbar";
 export function AppShell({
   children,
   className = "",
+  pendingQuestionsCount = 0,
 }: {
   children: ReactNode;
   className?: string;
+  pendingQuestionsCount?: number;
 }) {
   return (
     <div className={`flex min-h-screen flex-col ${className}`}>
-      <Navbar />
+      <Navbar pendingQuestionsCount={pendingQuestionsCount} />
       <main className="flex-1">{children}</main>
       <Footer />
     </div>
