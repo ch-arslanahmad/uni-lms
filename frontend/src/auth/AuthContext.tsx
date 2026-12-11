@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { getToken, http, setToken } from "../api/http";
+import { hydrateAdminStore } from "../lib/adminStore";
 import { Role } from "../models";
 
 export interface AuthUser {
@@ -69,7 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     http
       .get<BackendUser>("/api/auth/me")
-      .then((me) => setUser(normalizeUser(me)))
+      .then((me) => {
+        setUser(normalizeUser(me));
+        void hydrateAdminStore();
+      })
       .catch(() => {
         setToken(null);
         setUser(null);
@@ -87,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setToken(res.accessToken);
         const normalized = normalizeUser(res.user);
         setUser(normalized);
+        void hydrateAdminStore();
         return normalized;
       },
       logout: () => {

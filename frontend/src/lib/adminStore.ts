@@ -4,6 +4,7 @@
 // Persistence, real transactions and authorization arrive with the backend.
 
 import { useSyncExternalStore } from "react";
+import { adminApi } from "../api/admin";
 import {
   departments as seedDepartments,
   programs as seedPrograms,
@@ -113,6 +114,80 @@ export function getAdminState(): AdminState {
 
 export function useAdminStore(): AdminState {
   return useSyncExternalStore(subscribe, getAdminState);
+}
+
+/** Hydrate the store from live backend APIs (role-safe via allSettled). */
+export async function hydrateAdminStore(): Promise<void> {
+  const [
+    deptsRes,
+    usersRes,
+    progsRes,
+    subjsRes,
+    curriculaRes,
+    semsRes,
+    secsRes,
+    teacherSecsRes,
+    enrollmentsRes,
+    timetableRes,
+    datesheetRes,
+  ] = await Promise.allSettled([
+    adminApi.listDepartments(),
+    adminApi.listUsers(),
+    adminApi.listPrograms(),
+    adminApi.listSubjects(),
+    adminApi.listCurricula(),
+    adminApi.listSemesters(),
+    adminApi.listSections(),
+    adminApi.listTeacherSections(),
+    adminApi.listEnrollments(),
+    adminApi.listTimetable(),
+    adminApi.listDatesheet(),
+  ]);
+
+  const next: AdminState = { ...state };
+  if (deptsRes.status === "fulfilled" && Array.isArray(deptsRes.value)) {
+    next.departments = deptsRes.value;
+  }
+  if (usersRes.status === "fulfilled" && Array.isArray(usersRes.value)) {
+    next.users = usersRes.value.map((u: any) => ({
+      ...u,
+      role: (u.role || "student").toLowerCase() as Role,
+    }));
+  }
+  if (progsRes.status === "fulfilled" && Array.isArray(progsRes.value)) {
+    next.programs = progsRes.value;
+  }
+  if (subjsRes.status === "fulfilled" && Array.isArray(subjsRes.value)) {
+    next.subjects = subjsRes.value;
+  }
+  if (curriculaRes.status === "fulfilled" && Array.isArray(curriculaRes.value)) {
+    next.programCurriculums = curriculaRes.value;
+  }
+  if (semsRes.status === "fulfilled" && Array.isArray(semsRes.value)) {
+    next.academicTerms = semsRes.value;
+  }
+  if (secsRes.status === "fulfilled" && Array.isArray(secsRes.value)) {
+    next.sections = secsRes.value;
+  }
+  if (teacherSecsRes.status === "fulfilled" && Array.isArray(teacherSecsRes.value)) {
+    const map: Record<number, string> = {};
+    for (const ts of teacherSecsRes.value) {
+      if (ts.teacherId && ts.sectionCode) {
+        map[ts.teacherId] = map[ts.teacherId] ? `${map[ts.teacherId]}, ${ts.sectionCode}` : ts.sectionCode;
+      }
+    }
+    next.teacherCourses = map;
+  }
+  if (enrollmentsRes.status === "fulfilled" && Array.isArray(enrollmentsRes.value)) {
+    next.enrolments = enrollmentsRes.value;
+  }
+  if (timetableRes.status === "fulfilled" && Array.isArray(timetableRes.value)) {
+    next.scheduleSlots = timetableRes.value;
+  }
+  if (datesheetRes.status === "fulfilled" && Array.isArray(datesheetRes.value)) {
+    next.examDatesheet = datesheetRes.value;
+  }
+  commit(next);
 }
 
 /** Publish (or retract) the mid/final datesheet for teachers and students. */
