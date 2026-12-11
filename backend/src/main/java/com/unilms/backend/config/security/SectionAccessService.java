@@ -158,6 +158,16 @@ public class SectionAccessService {
         return isTeacherOf(sectionId) || isEnrolled(sectionId);
     }
 
+    /** Gradebooks are a teacher's working view, not a student-facing report. */
+    public boolean canReadGradebook(Long sectionId) {
+        return isAdmin() || isTeacherOf(sectionId);
+    }
+
+    /** Result publication is an assigned-teacher or admin action. */
+    public boolean canPublishResults(Long sectionId) {
+        return isAdmin() || isTeacherOf(sectionId);
+    }
+
     /**
      * Nested writes authorize through the owning section. The announcement is
      * loaded first so a missing id is a 404 and a non-teacher is a 403.

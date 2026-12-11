@@ -1,13 +1,17 @@
 #!/usr/bin/env sh
 # pre-push
 # Runs the backend package step and the frontend production build before code
-# leaves the machine, but only for the parts the pushed commits touch
-# (backend/ or frontend/).
+# leaves the machine, but only when the pushed commits touch backend or
+# frontend code or build inputs. Docs-only commits skip the builds.
 #
 # Git passes one line per ref on stdin:
 #   <local-ref> <local-sha> <remote-ref> <remote-sha>
 
 set -e
+
+# Docs-only changes must not trigger a build: match code and build inputs only.
+frontend_build_path='^frontend/(src/|public/|index\.html$|package(-lock)?\.json$|pnpm-lock\.yaml$|tsconfig[^/]*\.json$|vite\.config\.|oxlint[^/]*\.json$)'
+backend_build_path='^backend/(src/|pom\.xml$|openapi\.yaml$|mvnw(\.cmd)?$|\.mvn/)'
 
 # True if the argument is made up only of zeros (git's "no object" marker).
 is_zero_sha() {
@@ -49,10 +53,10 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     continue
   fi
 
-  if printf '%s\n' "$files" | grep -q '^frontend/'; then
+  if printf '%s\n' "$files" | grep -qE "$frontend_build_path"; then
     FRONTEND_CHANGED=1
   fi
-  if printf '%s\n' "$files" | grep -q '^backend/'; then
+  if printf '%s\n' "$files" | grep -qE "$backend_build_path"; then
     BACKEND_CHANGED=1
   fi
 done

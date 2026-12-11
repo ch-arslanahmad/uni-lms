@@ -37,10 +37,10 @@ Each directory has its own README with the rules code there must follow — read
 | Area | State |
 | --- | --- |
 | Frontend | Phase 1 complete. Role screens run on `src/mock/` with `localStorage`; Phase 2 HTTP wiring is pending. |
-| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts, grading operations, student-teacher Q&A and admin-only CSV import/export for users, enrolments and subjects are implemented. |
+| Backend | Core auth/RBAC, course content, schedule, exam datesheet, assignment submissions, assessment attempts, grading operations, student-teacher Q&A, admin-only CSV import/export for users, enrolments and subjects, and report endpoints for section gradebooks, student transcripts, CGPA and enrolment summaries are implemented. |
 | Database | `schema.sql` has 30 tables: 9 core, 5 course-content/schedule/datesheet, 2 student-teacher Q&A, and 14 assignment/assessment/grading tables. `seed.sql` provides at least 50 scenario-valid rows per current table. |
-| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for the coursework, assessment and Q&A table sets pass. |
-| Deliverables still open | Crow's Foot ERD, final forms/reports set, file storage backend, and the DB queries, reports and constraint tests. |
+| Verification | Backend compile passes. Fresh schema/seed initialization and black-box proof for the coursework, assessment, Q&A and report table sets pass. |
+| Deliverables still open | Crow's Foot ERD, frontend wiring for the report screens, printable report set, file storage backend, and the DB queries and constraint tests. |
 
 The exam datesheet is administered centrally: one midterm and one final per section, each with a date, time and room, and publication recorded on the rows themselves. A single semester-level flag could only say that a datesheet existed, not what it contained, and it would have to agree with a second source of truth. The semester, class code and weekday are derived through the section and exam date instead of stored again.
 
