@@ -447,6 +447,7 @@ export function saveSection(
 
 export function deleteSection(id: number): string | null {
   commit({ ...state, sections: state.sections.filter((s) => s.id !== id) });
+  void adminApi.deleteSection(id).then(() => hydrateAdminStore());
   return null;
 }
 
@@ -485,6 +486,7 @@ export function deleteCurriculumEntry(id: number): string | null {
     ...state,
     programCurriculums: state.programCurriculums.filter((c) => c.id !== id),
   });
+  void adminApi.deleteCurriculum(id).then(() => hydrateAdminStore());
   return null;
 }
 
@@ -543,6 +545,7 @@ export function saveSlot(input: Omit<ScheduleSlot, "id">, id?: number): string |
 
 export function deleteSlot(id: number): string | null {
   commit({ ...state, scheduleSlots: state.scheduleSlots.filter((s) => s.id !== id) });
+  void adminApi.deleteTimetableSlot(id).then(() => hydrateAdminStore());
   return null;
 }
 
@@ -593,6 +596,7 @@ export function saveDatesheetEntry(
 
 export function deleteDatesheetEntry(id: number): string | null {
   commit({ ...state, examDatesheet: state.examDatesheet.filter((e) => e.id !== id) });
+  void adminApi.deleteDatesheetEntry(id).then(() => hydrateAdminStore());
   return null;
 }
 
