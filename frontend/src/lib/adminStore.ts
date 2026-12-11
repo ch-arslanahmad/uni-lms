@@ -193,6 +193,9 @@ export async function hydrateAdminStore(): Promise<void> {
 /** Publish (or retract) the mid/final datesheet for teachers and students. */
 export function setDatesheetPublished(published: boolean) {
   commit({ ...state, datesheetPublished: published });
+  void (published ? adminApi.publishDatesheet() : adminApi.retractDatesheet()).then(() =>
+    hydrateAdminStore(),
+  );
 }
 
 /** Restore the original seed data (demo/testing helper). */
