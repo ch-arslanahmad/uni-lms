@@ -39,6 +39,12 @@ public interface UserAccountMapper {
     @Select(select_query + " WHERE global_role = #{role} ORDER BY user_id")
     List<UserAccount> findByRole(@Param("role") Role role);
 
+    @Select("SELECT EXISTS (SELECT 1 FROM user_account WHERE global_role = 'admin')")
+    boolean existsAdmin();
+
+    @Select("SELECT EXISTS (SELECT 1 FROM user_account WHERE global_role = 'admin' AND user_id <> #{userId})")
+    boolean existsAdminOtherThan(@Param("userId") Long userId);
+
     @Insert(
         """
         INSERT INTO user_account

@@ -62,16 +62,34 @@ public class UserAccountService {
     }
 
     public Long create(UserAccount userAccount) {
+        ensureAdminAvailable(userAccount.getGlobalRole(), null);
         userAccountMapper.insert(userAccount);
         return userAccount.getUserId();
     }
 
     public UserAccount update(Long userId, UserAccount userAccount) {
+        getById(userId);
+        ensureAdminAvailable(userAccount.getGlobalRole(), userId);
         userAccount.setUserId(userId);
         if (userAccountMapper.update(userAccount) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
         return getById(userId);
+    }
+
+    private void ensureAdminAvailable(Role requestedRole, Long userId) {
+        if (requestedRole != Role.ADMIN) {
+            return;
+        }
+        boolean anotherAdminExists = userId == null
+            ? userAccountMapper.existsAdmin()
+            : userAccountMapper.existsAdminOtherThan(userId);
+        if (anotherAdminExists) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Only one admin account is allowed."
+            );
+        }
     }
 
     public void setDisabled(Long userId, boolean disabled) {

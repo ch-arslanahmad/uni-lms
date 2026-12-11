@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS user_account (
     CONSTRAINT password_hash_not_blank CHECK (password_hash ~ '\S')
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS one_admin_account
+    ON user_account (global_role)
+    WHERE global_role = 'admin';
+
 CREATE TABLE IF NOT EXISTS program (
     program_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     department_id INTEGER NOT NULL REFERENCES departments (department_id),

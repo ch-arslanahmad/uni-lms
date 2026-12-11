@@ -29,7 +29,8 @@ The unique key on `section` therefore includes `program_id`, although the submit
 - During development, schema changes are made directly in `schema.sql` and `seed/seed.sql`. To test them, recreate the Docker database volume; initialization scripts run only against an empty data directory.
 - Every data rule needs a test that proves it holds and a test that proves the invalid write is rejected.
 - No application logic here. Authorization and business rules that need a session live in `backend/`.
-- Role-dependent checks are deferred; `schema.sql` states this explicitly.
+- `user_account` permits at most one `admin`, enforced by a partial unique index. The backend checks first for a clear error; the index also rejects concurrent writes.
+- Other role-dependent checks stay in the application because they need request or ownership context.
 - Forms and reports are demonstrated through the frontend, but the SQL behind them belongs here.
 
 ## Grading shape

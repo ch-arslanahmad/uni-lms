@@ -50,6 +50,9 @@ public interface TransferMapper {
     )
     boolean existsByUsername(@Param("username") String username);
 
+    @Select("SELECT EXISTS (SELECT 1 FROM user_account WHERE global_role = 'admin')")
+    boolean existsAdmin();
+
     // --- subjects import ---
 
     // SubjectMapper.insert does the insert; this is only the duplicate check.

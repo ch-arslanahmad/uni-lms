@@ -103,6 +103,8 @@ public class TransferService {
         List<ImportCredential> credentials = new ArrayList<>();
         Set<String> seenEmails = new HashSet<>();
         Set<String> seenUsernames = new HashSet<>();
+        boolean adminAccountAlreadyExists = transferMapper.existsAdmin();
+        boolean adminSeenInCsv = false;
 
         for (int i = 0; i < rows.size(); i++) {
             List<String> row = rows.get(i);
@@ -128,6 +130,15 @@ public class TransferService {
             } catch (IllegalArgumentException e) {
                 errors.add(rowError(rowNumber, "role", "Role must be student, teacher or admin, got \"" + roleValue + "\"."));
                 role = null;
+            }
+            if (role == Role.ADMIN) {
+                if (adminAccountAlreadyExists) {
+                    errors.add(rowError(rowNumber, "role", "An admin account already exists; only one admin account is allowed."));
+                } else if (adminSeenInCsv) {
+                    errors.add(rowError(rowNumber, "role", "Only one admin account may be included in an import."));
+                } else {
+                    adminSeenInCsv = true;
+                }
             }
 
             // Admin accounts have no department; the mock store writes the
