@@ -19,10 +19,8 @@ import { useAdminStore } from "../../lib/adminStore";
 import { examTypeLabel } from "../../mock/calendar";
 import {
   calculateCourseResults,
-  nowTimestamp,
   getSectionStudents,
   getTeacherSection,
-  makeAssessmentReference,
   requiresViva,
   type AssessmentKind,
   type AssessmentMode,
@@ -33,6 +31,7 @@ import {
   type SubmissionMode,
   type TeacherAssessment,
 } from "../../api";
+import { teacherApi } from "../../api/teacher";
 
 const CATEGORY_OPTIONS = ["Assignments", "Quizzes", "Project", "Midterm", "Final", "Lab"] as const;
 const KIND_OPTIONS: { value: AssessmentKind; label: string }[] = [
@@ -224,7 +223,7 @@ function ClassDetail() {
 
   const [annTitle, setAnnTitle] = useState(""); const [annBody, setAnnBody] = useState(""); const [annErr, setAnnErr] = useState("");
   const [editAnnId, setEditAnnId] = useState<string | null>(null);
-  const [matName, setMatName] = useState(""); const [matUrl, setMatUrl] = useState(""); const [matSize, setMatSize] = useState(""); const [matErr, setMatErr] = useState("");
+  const [matName, setMatName] = useState(""); const [matUrl, setMatUrl] = useState(""); const [matErr, setMatErr] = useState("");
   const [matFile, setMatFile] = useState<SubmissionFile | null>(null);
   const [actFile, setActFile] = useState<SubmissionFile | null>(null);
   const emptyAct = (): AssessmentDraft => ({
@@ -247,12 +246,46 @@ function ClassDetail() {
   const [addType, setAddType] = useState<"assessment" | "class">("assessment");
   const addFormRef = useRef<HTMLDivElement>(null);
   function openAddForm(type: "assessment" | "class") { setAddType(type); setShowAddForm(true); setEditEvtId(null); setEvtErr(""); setActErr(""); if (type === "class") setEvt({ title: "", startAt: "", endAt: "", room: "" }); requestAnimationFrame(() => addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }
+  function openEditAssessment(assessment: TeacherAssessment) {
+    setAddType("assessment"); setEditEvtId(null); setEditActId(assessment.id); setShowAddForm(true);
+    setActErr(""); setAct(draftFromAssessment(assessment)); setActFile(null);
+    requestAnimationFrame(() => addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  function closeAssessmentForm() {
+    setShowAddForm(false); setEditActId(null); setAct(emptyAct()); setActFile(null); setActErr("");
+  }
   const [catName, setCatName] = useState("Assignments"); const [catWeight, setCatWeight] = useState(""); const [catCount, setCatCount] = useState("1"); const [catErr, setCatErr] = useState("");
   const [editCatId, setEditCatId] = useState<string | null>(null);
   // One-off makeup/extra class sessions. Recurring schedule is admin-owned (FR19); exam dates come from assessments.
   const [evt, setEvt] = useState({ title: "", startAt: "", endAt: "", room: "" });
   const [evtErr, setEvtErr] = useState(""); const [editEvtId, setEditEvtId] = useState<string | null>(null);
   const [publishErr, setPublishErr] = useState("");
+  const [apiError, setApiError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function numericId(value: string): number | null {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  function weightCategoryName(name: string): "assignments" | "lab" | "quiz" | "project" | "midterm" | "final" | null {
+    const normalized = name.trim().toLowerCase();
+    const aliases: Record<string, "assignments" | "lab" | "quiz" | "project" | "midterm" | "final"> = {
+      assignment: "assignments", assignments: "assignments", lab: "lab", quiz: "quiz", quizzes: "quiz",
+      project: "project", midterm: "midterm", final: "final",
+    };
+    return aliases[normalized] ?? null;
+  }
+
+  function gradingWeightId(categoryName: string): number | null {
+    const key = weightCategoryName(categoryName);
+    const category = key && categories.find((item) => weightCategoryName(item.name) === key);
+    return category ? numericId(category.id) : null;
+  }
+
+  function showApiFailure(error: unknown, fallback: string) {
+    setApiError(error instanceof Error ? error.message : fallback);
+  }
 
   function suggestTitle(category: string) {
     const sameCat = assessments.filter((a) => a.category === category);
@@ -273,27 +306,47 @@ function ClassDetail() {
 
   const base = `/teacher/classes/${sectionId}`;
 
-  function saveAnnouncement() {
+  async function saveAnnouncement() {
     const e = err(annTitle, "Title is required.") || err(annBody, "Body is required."); if (e) { setAnnErr(e); return; }
-    if (editAnnId) {
-      ctx.setAnnouncements((prev) => prev.map((a) => a.id === editAnnId ? { ...a, title: annTitle.trim(), body: annBody.trim() } : a));
-    } else {
-      ctx.setAnnouncements((prev) => [{ id: `tan-${crypto.randomUUID()}`, sectionId: section!.id, title: annTitle.trim(), body: annBody.trim(), date: nowTimestamp().slice(0, 10) }, ...prev]);
+    setSaving(true); setApiError("");
+    try {
+      const saved = editAnnId
+        ? await teacherApi.updateAnnouncement(numericId(editAnnId)!, { title: annTitle.trim(), body: annBody.trim() })
+        : await teacherApi.createAnnouncement(Number(sid), { title: annTitle.trim(), body: annBody.trim() });
+      const mapped = { id: String(saved.announcementId), sectionId: saved.sectionId, title: saved.title, body: saved.body, date: saved.createdAt };
+      ctx.setAnnouncements((prev) => [mapped, ...prev.filter((item) => item.id !== mapped.id)]);
+      setAnnTitle(""); setAnnBody(""); setAnnErr(""); setEditAnnId(null);
+    } catch (error) {
+      setAnnErr(error instanceof Error ? error.message : "Announcement could not be saved.");
+    } finally {
+      setSaving(false);
     }
-    setAnnTitle(""); setAnnBody(""); setAnnErr(""); setEditAnnId(null);
   }
-  function addMaterial() {
+  async function removeAnnouncement(announcementId: string) {
+    const id = numericId(announcementId); if (!id) return;
+    setApiError("");
+    try { await teacherApi.deleteAnnouncement(id); ctx.setAnnouncements((prev) => prev.filter((item) => item.id !== announcementId)); }
+    catch (error) { showApiFailure(error, "Announcement could not be deleted."); }
+  }
+  async function addMaterial() {
     const e = err(matName, "Material name is required."); if (e) { setMatErr(e); return; }
     if (!matUrl && !matFile) { setMatErr("Choose a file or provide a link."); return; }
-    ctx.setMaterials((prev) => [{
-      id: `tm-${crypto.randomUUID()}`, sectionId: section!.id, name: matName.trim(),
-      type: matUrl ? "link" : "file", size: matUrl ? undefined : (matFile ? String(matFile.size) : matSize || "file"),
-      url: matUrl.trim() || matFile?.url, fileName: matFile?.name, mimeType: matFile?.mimeType,
-      uploadedAt: nowTimestamp().slice(0, 10),
-    }, ...prev]);
-    setMatName(""); setMatUrl(""); setMatSize(""); setMatErr(""); setMatFile(null);
+    if (!matUrl.trim()) { setMatErr("File material upload is not available yet: the backend has no material-file attachment operation. Choose a link instead."); return; }
+    setSaving(true); setApiError("");
+    try {
+      const saved = await teacherApi.createMaterial(Number(sid), { name: matName.trim(), materialType: "link", externalUrl: matUrl.trim() });
+      ctx.setMaterials((prev) => [{ id: String(saved.materialId), sectionId: saved.sectionId, name: saved.name, type: saved.materialType, url: saved.externalUrl ?? undefined, uploadedAt: saved.createdAt }, ...prev]);
+      setMatName(""); setMatUrl(""); setMatErr(""); setMatFile(null);
+    } catch (error) { setMatErr(error instanceof Error ? error.message : "Material could not be saved."); }
+    finally { setSaving(false); }
   }
-  function saveEvent() {
+  async function removeMaterial(materialId: string) {
+    const id = numericId(materialId); if (!id) return;
+    setApiError("");
+    try { await teacherApi.deleteMaterial(id); ctx.setMaterials((prev) => prev.filter((item) => item.id !== materialId)); }
+    catch (error) { showApiFailure(error, "Material could not be deleted."); }
+  }
+  async function saveEvent() {
     const e = err(evt.title, "Title is required.") || err(evt.startAt, "Start is required.") || err(evt.endAt, "End is required.");
     if (e) { setEvtErr(e); return; }
     if (evt.endAt < evt.startAt) { setEvtErr("End must be after or equal to start."); return; }
@@ -302,118 +355,115 @@ function ClassDetail() {
     if (examConflict) { setEvtErr(`Cannot schedule a class session on exam day (${examConflict.title}, ${examConflict.dueAt || examConflict.openAt}).`); return; }
     const norm = (v: string) => v.replace("T", " ");
     const payload = { title: evt.title.trim(), startAt: norm(evt.startAt), endAt: norm(evt.endAt), room: evt.room.trim() || undefined };
-    if (editEvtId) {
-      ctx.setEvents((prev) => prev.map((x) => x.id === editEvtId ? { ...x, ...payload } : x));
-    } else {
-      ctx.setEvents((prev) => [...prev, { id: `tev-${crypto.randomUUID()}`, sectionId: section!.id, ...payload }]);
-    }
-    setEvt({ title: "", startAt: "", endAt: "", room: "" }); setEditEvtId(null); setEvtErr(""); setShowAddForm(false);
+    setSaving(true); setApiError("");
+    try {
+      const saved = editEvtId
+        ? await teacherApi.updateEvent(numericId(editEvtId)!, payload)
+        : await teacherApi.createEvent(Number(sid), payload);
+      const mapped = { id: String(saved.eventId), sectionId: saved.sectionId, title: saved.title, startAt: saved.startAt, endAt: saved.endAt, room: saved.room ?? undefined };
+      ctx.setEvents((prev) => [mapped, ...prev.filter((item) => item.id !== mapped.id)]);
+      setEvt({ title: "", startAt: "", endAt: "", room: "" }); setEditEvtId(null); setEvtErr(""); setShowAddForm(false);
+    } catch (error) { setEvtErr(error instanceof Error ? error.message : "Class session could not be saved."); }
+    finally { setSaving(false); }
   }
-  function openEditAssessment(assessment: TeacherAssessment) {
-    setAddType("assessment");
-    setEditEvtId(null);
-    setEditActId(assessment.id);
-    setShowAddForm(true);
-    setActErr("");
-    setAct(draftFromAssessment(assessment));
-    setActFile(assessment.document ?? null);
-    requestAnimationFrame(() => addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  async function removeEvent(eventId: string) {
+    const id = numericId(eventId); if (!id) return;
+    setApiError("");
+    try { await teacherApi.deleteEvent(id); ctx.setEvents((prev) => prev.filter((item) => item.id !== eventId)); }
+    catch (error) { showApiFailure(error, "Event could not be deleted."); }
   }
-
-  function closeAssessmentForm() {
-    setShowAddForm(false);
-    setEditActId(null);
-    setAct(emptyAct());
-    setActFile(null);
-    setActErr("");
+  function payloadForAssessment(category: string, kind: AssessmentKind | undefined, mode: AssessmentMode | undefined, submissionMode: SubmissionMode, title: string) {
+    const weightName = kind ?? (category === "Lab" ? "lab" : "assignments");
+    const weightId = gradingWeightId(weightName);
+    if (!weightId) throw new Error(`No configured grading weight was found for ${weightName}. Set the section's six grading weights first.`);
+    return {
+      gradingWeightId: weightId,
+      title,
+      instructions: act.instructions.trim(),
+      maxMarks: Number(act.maxMarks),
+      opensAt: act.openAt.replace("T", " "),
+      deadline: act.dueAt.replace("T", " "),
+      ...(act.itemType === "assessment" ? { kind, mode: mode === "online_mcq" ? "mcq" : mode === "paper" ? "paper" : "upload", physicalRoom: submissionMode === "physical" ? act.physicalRoom.trim() : undefined } : {}),
+    };
   }
-
-  function saveAssessment() {
+  async function saveAssessment() {
     const itemType = act.itemType;
     const kind = itemType === "assessment" ? act.kind : undefined;
     const mode = itemType === "assessment" ? act.mode : undefined;
     const submissionMode = mode === "paper" ? "physical" : act.submissionMode;
     const category = itemType === "assessment" && kind ? categoryForKind(kind) : act.category;
-    const documentRequired = !(itemType === "assessment" && kind === "quiz");
     const e = err(act.openAt, "Open date/time is required.") || err(act.dueAt, "Due date/time is required.")
-      || err(act.closeAt, "Close date/time is required.")
       || err(act.instructions, "Instructions are required.")
-      || (documentRequired ? err(act.documentName || (actFile?.name ?? ""), "A relevant document is required.") : "")
       || ((!Number(act.maxMarks) || Number(act.maxMarks) <= 0) ? "Max marks must be > 0." : "")
       || (submissionMode === "physical" ? err(act.physicalRoom, "Room/location is required for physical items.") : "")
-      || (!act.requirements.length ? "Add at least one submission requirement." : "")
-      || (!act.requirements.some((r) => r.isRequired) ? "At least one requirement must be marked required." : "")
-      || (act.closeAt && act.dueAt && act.closeAt < act.dueAt ? "Close time must be after the due time." : "")
       || (act.dueAt && act.openAt && act.dueAt < act.openAt ? "Due time must be after the open time." : "");
     if (e) { setActErr(e); return; }
 
-    const documentName = act.documentName.trim() || actFile?.name || undefined;
-    const patch = {
-      itemType, kind, mode, instructions: act.instructions.trim(), category,
-      maxMarks: Number(act.maxMarks), openAt: act.openAt, dueAt: act.dueAt, closeAt: act.closeAt,
-      submissionMode, requirements: act.requirements,
-      physicalRoom: submissionMode === "physical" ? act.physicalRoom.trim() : undefined,
-      documentName,
-      document: actFile ?? (documentName ? makeAssessmentReference(documentName) : undefined),
-      required: mode === "paper",
-    };
-    if (editActId) {
-      ctx.setAssessments((prev) => prev.map((item) => item.id === editActId ? { ...item, ...patch } : item));
-      if (kind) setQActId(editActId);
-    } else {
-      const newAct: TeacherAssessment = {
-        id: `act-${crypto.randomUUID()}`, sectionId: section!.id,
-        title: suggestTitle(category), published: true, ...patch,
-      };
-      ctx.setAssessments((prev) => [newAct, ...prev]);
-      if (newAct.kind) setQActId(newAct.id);
-    }
-    closeAssessmentForm();
+    const title = editActId ? assessments.find((item) => item.id === editActId)?.title ?? suggestTitle(category) : suggestTitle(category);
+    setSaving(true); setActErr(""); setApiError("");
+    try {
+      if (itemType === "assignment") {
+        if (editActId) throw new Error("Assignment editing is not available: the existing API wrapper exposes create only.");
+        const payload = payloadForAssessment(category, undefined, undefined, submissionMode, title);
+        const saved = await teacherApi.createAssignment(Number(sid), payload);
+        ctx.setAssessments((prev) => [{ id: String(saved.assignmentId), sectionId: saved.sectionId, itemType: "assignment", title: saved.title, instructions: saved.instructions ?? "", category, maxMarks: saved.maxMarks, openAt: saved.opensAt, dueAt: saved.deadline, submissionMode: "upload", requirements: [], published: true }, ...prev]);
+      } else {
+        const payload = payloadForAssessment(category, kind, mode, submissionMode, title);
+        const saved = editActId
+          ? await teacherApi.updateAssessment(numericId(editActId)!, payload)
+          : await teacherApi.createAssessment(Number(sid), payload);
+        const mapped: TeacherAssessment = { id: String(saved.assessmentId), sectionId: saved.sectionId, itemType: "assessment", kind: saved.kind, mode: saved.mode === "mcq" ? "online_mcq" : saved.mode === "paper" ? "paper" : "online_attachment", title: saved.title, instructions: saved.instructions ?? "", category, maxMarks: saved.maxMarks, openAt: saved.opensAt, dueAt: saved.deadline, submissionMode: saved.mode === "paper" ? "physical" : "upload", requirements: [], physicalRoom: saved.physicalRoom ?? undefined, published: Boolean(saved.publishedAt) };
+        ctx.setAssessments((prev) => [mapped, ...prev.filter((item) => item.id !== mapped.id)]);
+        setQActId(mapped.id);
+      }
+      closeAssessmentForm();
+    } catch (error) { setActErr(error instanceof Error ? error.message : "Assessment could not be saved."); }
+    finally { setSaving(false); }
   }
-
-  function saveCategory() {
+  async function removeAssessment(assessment: TeacherAssessment) {
+    const id = numericId(assessment.id); if (!id) return;
+    setApiError("");
+    try {
+      if (assessment.itemType === "assignment") throw new Error("Assignment deletion is not available: the existing API wrapper exposes no delete operation.");
+      await teacherApi.deleteAssessment(id);
+      ctx.setAssessments((prev) => prev.filter((item) => item.id !== assessment.id));
+    } catch (error) { showApiFailure(error, "Assessment could not be deleted."); }
+  }
+  async function saveCategory() {
     if (resultState?.frozenWeights) { setCatErr("Weights are frozen after publishing results."); return; }
     const w = Number(catWeight);
     const count = (catName === "Midterm" || catName === "Final") ? 1 : Number(catCount);
     if (!catName.trim() || !w || w <= 0 || w > 100) { setCatErr("Pick a category and weight 1-100."); return; }
     if (!Number.isInteger(count) || count < 1) { setCatErr("Count must be at least 1."); return; }
-    if (categories.some((c) => c.id !== editCatId && c.name.toLowerCase() === catName.trim().toLowerCase())) { setCatErr("Category already exists."); return; }
-    if (editCatId) {
-      ctx.setCategories((prev) => prev.map((c) => c.id === editCatId ? { ...c, name: catName.trim(), weight: w, count } : c));
-    } else {
-      ctx.setCategories((prev) => [...prev, { id: `gc-${crypto.randomUUID()}`, sectionId: section!.id, name: catName.trim(), weight: w, count }]);
-    }
-    setEditCatId(null); setCatName("Assignments"); setCatWeight(""); setCatCount("1"); setCatErr("");
+    const key = weightCategoryName(catName);
+    if (!key) { setCatErr("Choose one of the six backend grading categories."); return; }
+    const weights: Record<string, number> = { assignments: 0, lab: 0, quiz: 0, project: 0, midterm: 0, final: 0 };
+    categories.forEach((category) => { const categoryKey = weightCategoryName(category.name); if (categoryKey) weights[categoryKey] = category.weight; });
+    weights[key] = w;
+    if (Object.values(weights).reduce((sum, value) => sum + value, 0) !== 100) { setCatErr("All six backend category weights must total 100% before saving."); return; }
+    setSaving(true); setCatErr(""); setApiError("");
+    try {
+      const saved = await teacherApi.replaceGradingWeights(Number(sid), weights as { assignments: number; lab: number; quiz: number; project: number; midterm: number; final: number });
+      ctx.setCategories(saved.map((item) => ({ id: String(item.gradingWeightId), sectionId: item.sectionId, name: item.categoryName, weight: item.weightPercent, count: categories.find((old) => weightCategoryName(old.name) === weightCategoryName(item.categoryName))?.count ?? 0 })));
+      setEditCatId(null); setCatName("Assignments"); setCatWeight(""); setCatCount("1");
+    } catch (error) { setCatErr(error instanceof Error ? error.message : "Grading weights could not be saved."); }
+    finally { setSaving(false); }
   }
-
-  function publishResults() {
-    const total = categories.reduce((s, c) => s + c.weight, 0);
-    if (total !== 100) { setPublishErr("Category weights must total 100% before publishing."); return; }
-    if (!assessments.some((a) => a.kind === "midterm") || !assessments.some((a) => a.kind === "final")) {
-      setPublishErr("Midterm and Final assessments must exist before publishing."); return;
-    }
-    if (results.length === 0 || results.some((r) => !r.complete)) {
-      setPublishErr("Every student needs Midterm and Final marks before results can be published."); return;
-    }
-    setPublishErr("");
-    ctx.setResultStates((prev) => prev.map((r) => r.sectionId === sid ? { ...r, published: true, frozenWeights: true } : r));
+  async function publishResults() {
+    setPublishErr(""); setApiError(""); setSaving(true);
+    try {
+      await teacherApi.publishResults(Number(sid));
+      ctx.setResultStates((prev) => prev.map((item) => item.sectionId === sid ? { ...item, published: true, frozenWeights: true } : item));
+    } catch (error) { setPublishErr(error instanceof Error ? error.message : "Results could not be published."); }
+    finally { setSaving(false); }
   }
   function addAssessmentQuestion() {
-    if (!qActId) { setAqErr("Select a quiz/exam assessment."); return; }
-    const m = Number(aq.marks);
-    if (!aq.text.trim()) { setAqErr("Question text is required."); return; }
-    if (!m || m <= 0) { setAqErr("Marks must be > 0."); return; }
-    const opts = aq.type === "mcq" ? aq.options.split(",").map(s => s.trim()).filter(Boolean) : undefined;
-    if (aq.type === "mcq" && (!opts || opts.length < 2)) { setAqErr("MCQ needs at least 2 comma-separated options."); return; }
-    const correct = aq.type === "mcq" ? Number(aq.correctOption) : undefined;
-    if (aq.type === "mcq" && (correct == null || correct < 0 || correct >= (opts?.length ?? 0))) { setAqErr("Correct option index is out of range."); return; }
-    ctx.setAssessmentQuestions((prev) => [...prev, { id: `aq-${crypto.randomUUID()}`, assessmentId: qActId, type: aq.type, text: aq.text.trim(), options: opts, correctOption: correct, marks: m }]);
-    setAq({ type: "mcq", text: "", options: "A,B,C,D", correctOption: "0", marks: "5" }); setAqErr("");
+    setAqErr("Assessment question creation is not wired: the existing teacher API wrapper has no create-question or create-option method.");
   }
 
   const totalWeight = categories.reduce((s, c) => s + c.weight, 0);
   const tabs = [
-    { label: "Course", value: "course", to: base },
+    { label: "Subject", value: "course", to: base },
     { label: "Participants", value: "participants", to: `${base}?view=participants` },
     { label: "Grades", value: "grades", to: `${base}?view=grades` },
   ];
@@ -433,6 +483,8 @@ function ClassDetail() {
           </Link>
         ))}
       </nav>
+
+      {apiError && <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">{apiError}</p>}
 
       {view === "participants" ? (
         <Card>
@@ -456,7 +508,7 @@ function ClassDetail() {
           <div className="grid gap-4 sm:grid-cols-3">
             <Card><CardHeader><CardTitle className="text-sm">Weight total</CardTitle></CardHeader><CardContent><p className={`text-2xl font-bold ${totalWeight === 100 ? "text-emerald-600" : "text-amber-600"}`}>{totalWeight}%</p><p className="text-xs text-muted-foreground">Must total 100% before publish.</p></CardContent></Card>
             <Card><CardHeader><CardTitle className="text-sm">Weights</CardTitle></CardHeader><CardContent className="text-sm">{resultState?.frozenWeights ? "Frozen after publish" : "Editable"}</CardContent></Card>
-            <Card><CardHeader><CardTitle className="text-sm">Results</CardTitle></CardHeader><CardContent className="space-y-2"><p className="text-sm">{resultState?.published ? "Published" : "Not published"}</p><Button size="sm" onClick={publishResults} disabled={resultState?.published}>Publish results</Button>{publishErr && <p role="alert" className="text-xs text-red-600">{publishErr}</p>}</CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-sm">Results</CardTitle></CardHeader><CardContent className="space-y-2"><p className="text-sm">{resultState?.published ? "Published" : "Not published"}</p><Button size="sm" onClick={publishResults} disabled={resultState?.published || saving}>{saving ? "Saving…" : "Publish results"}</Button>{publishErr && <p role="alert" className="text-xs text-red-600">{publishErr}</p>}</CardContent></Card>
           </div>
           <Card><CardHeader><CardTitle>Category weights</CardTitle></CardHeader><CardContent className="space-y-3">
             {categories.map(c => (
@@ -471,20 +523,20 @@ function ClassDetail() {
             {!resultState?.frozenWeights && <div className="grid gap-2 md:grid-cols-4 rounded border p-3">
               <div className="space-y-1"><Label>Category</Label><Select value={catName} onValueChange={(v) => { if (!v) return; setCatName(v); if (v === "Midterm" || v === "Final") setCatCount("1"); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{CATEGORY_OPTIONS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select></div>
               <div className="space-y-1"><Label>Weight %</Label><Input type="number" value={catWeight} onChange={e => setCatWeight(e.target.value)} /></div>
-              <div className="space-y-1"><Label>Count</Label><Input type="number" min={1} value={catName === "Midterm" || catName === "Final" ? "1" : catCount} disabled={catName === "Midterm" || catName === "Final"} onChange={e => setCatCount(e.target.value)} /></div>
+              <div className="space-y-1"><Label>Count (display only)</Label><Input type="number" min={1} value={catName === "Midterm" || catName === "Final" ? "1" : catCount} disabled={catName === "Midterm" || catName === "Final"} onChange={e => setCatCount(e.target.value)} /></div>
               <div className="flex items-end gap-2">
                 <Button size="sm" onClick={saveCategory}>{editCatId ? "Save category" : "Add category"}</Button>
                 {editCatId && <Button size="sm" variant="ghost" onClick={() => { setEditCatId(null); setCatName("Assignments"); setCatWeight(""); setCatCount("1"); setCatErr(""); }}>Cancel</Button>}
               </div>
               {catErr && <p className="text-xs text-red-600 md:col-span-4">{catErr}</p>}
             </div>}
-            <p className="text-xs text-muted-foreground">Define category weight and how many items in that category. Midterm and Final are fixed to 1 item. Total weight must be 100% before publish; weights freeze after publish.</p>
+            <p className="text-xs text-muted-foreground">Weights are saved to the backend as all six fixed categories and must total 100%. The backend has no category item-count field, so Count is display-only. Weights freeze after results are published.</p>
           </CardContent></Card>
           <Card>
-            <CardHeader><CardTitle>Course results preview</CardTitle><p className="text-sm font-normal text-muted-foreground">Calculated from category weights. Missing items count as zero; Midterm and Final must be graded before publishing.</p></CardHeader>
+            <CardHeader><CardTitle>Subject results preview</CardTitle><p className="text-sm font-normal text-muted-foreground">Calculated from category weights. Missing items count as zero; Midterm and Final must be graded before publishing.</p></CardHeader>
             <CardContent>
               <Table>
-                <TableHeader><TableRow><TableHead>Student</TableHead>{categories.map((c) => <TableHead key={c.id}>{c.name} ({c.weight}%)</TableHead>)}<TableHead>Course %</TableHead><TableHead>Grade</TableHead><TableHead>Complete</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Student</TableHead>{categories.map((c) => <TableHead key={c.id}>{c.name} ({c.weight}%)</TableHead>)}<TableHead>Subject %</TableHead><TableHead>Grade</TableHead><TableHead>Complete</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {results.map((r) => (
                     <TableRow key={r.studentId}>
@@ -529,8 +581,8 @@ function ClassDetail() {
                         <p className="text-xs text-muted-foreground">{a.date}</p>
                       </div>
                       <div className="flex items-center">
-                        <IconBtn title="Edit announcement" onClick={() => { setEditAnnId(a.id); setAnnTitle(a.title); setAnnBody(a.body); }}><Pencil className="size-4" /></IconBtn>
-                        <IconBtn title="Remove announcement" danger onClick={() => ctx.setAnnouncements(prev => prev.filter(x => x.id !== a.id))}><Trash2 className="size-4" /></IconBtn>
+                        <IconBtn title="Edit announcement" onClick={() => { setApiError(""); setEditAnnId(a.id); setAnnTitle(a.title); setAnnBody(a.body); }}><Pencil className="size-4" /></IconBtn>
+                        <IconBtn title="Remove announcement" danger onClick={() => void removeAnnouncement(a.id)}><Trash2 className="size-4" /></IconBtn>
                       </div>
                     </div>
                     <p className="text-sm">{a.body}</p>
@@ -542,7 +594,7 @@ function ClassDetail() {
                   <Label htmlFor="ann-body">Body</Label><Textarea id="ann-body" value={annBody} onChange={e => setAnnBody(e.target.value)} />
                   {annErr && <p className="text-xs text-red-600">{annErr}</p>}
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={saveAnnouncement}>{editAnnId ? "Save" : "Post"}</Button>
+                    <Button size="sm" disabled={saving} onClick={() => void saveAnnouncement()}>{saving ? "Saving…" : editAnnId ? "Save" : "Post"}</Button>
                     {editAnnId && <Button size="sm" variant="ghost" onClick={() => { setEditAnnId(null); setAnnTitle(""); setAnnBody(""); setAnnErr(""); }}>Cancel</Button>}
                   </div>
                 </div>
@@ -550,7 +602,7 @@ function ClassDetail() {
             </Card>
             <div className="space-y-4">
               <Card>
-                <CardHeader><CardTitle>Course Objective</CardTitle></CardHeader>
+                <CardHeader><CardTitle>Subject Objective</CardTitle></CardHeader>
                 <CardContent className="text-sm">Build practical database-backed web application skills through the Uni-LMS project, covering requirements, design, implementation, and assessment workflows.</CardContent>
               </Card>
               <Card>
@@ -562,7 +614,7 @@ function ClassDetail() {
                 <CardContent className="space-y-3">
                   <div className="space-y-2">
                     <p className="text-xs font-medium text-muted-foreground">Admin datesheet for your section</p>
-                    {!admin.datesheetPublished ? (
+                    {!admin.academicTerms.some((s) => s.datesheetPublished) ? (
                       <p className="rounded border p-2 text-sm text-muted-foreground">Not published yet.</p>
                     ) : admin.examDatesheet.filter((e) => e.sectionId === section.section.id).length === 0 ? (
                       <p className="rounded border p-2 text-sm text-muted-foreground">No midterm or final papers scheduled for this section.</p>
@@ -600,8 +652,8 @@ function ClassDetail() {
                           <p className="text-xs text-muted-foreground">{ev.startAt} - {ev.endAt}{ev.room ? ` · ${ev.room}` : ""}</p>
                         </div>
                         <div className="flex items-center">
-                          <IconBtn title="Edit event" onClick={() => { setEditEvtId(ev.id); setAddType("class"); setShowAddForm(true); setEvt({ title: ev.title, startAt: ev.startAt.slice(0,16), endAt: ev.endAt.slice(0,16), room: ev.room ?? "" }); setEvtErr(""); requestAnimationFrame(() => addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }}><Pencil className="size-4" /></IconBtn>
-                          <IconBtn title="Delete event" danger onClick={() => ctx.setEvents((prev) => prev.filter((x) => x.id !== ev.id))}><Trash2 className="size-4" /></IconBtn>
+                          <IconBtn title="Edit event" onClick={() => { setApiError(""); setEditEvtId(ev.id); setAddType("class"); setShowAddForm(true); setEvt({ title: ev.title, startAt: ev.startAt.slice(0,16), endAt: ev.endAt.slice(0,16), room: ev.room ?? "" }); setEvtErr(""); requestAnimationFrame(() => addFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }}><Pencil className="size-4" /></IconBtn>
+                          <IconBtn title="Delete event" danger onClick={() => void removeEvent(ev.id)}><Trash2 className="size-4" /></IconBtn>
                         </div>
                       </div>
                     </div>
@@ -617,13 +669,13 @@ function ClassDetail() {
           <Card>
             <CardHeader><CardTitle>Course Outline &amp; Material</CardTitle></CardHeader>
             <CardContent className="space-y-3">
-              <p className="text-sm text-muted-foreground">Course outline is usually a document or text. Add supporting materials as files or links.</p>
+              <p className="text-sm text-muted-foreground">Subject outline is usually a document or text. Add supporting materials as files or links.</p>
               <div className="flex flex-wrap gap-3">
                 {materials.map((m) => (
                   <div key={m.id} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted">
                     <FileText className="size-4 text-muted-foreground" />
                     <span>{m.name}{m.size ? <span className="text-muted-foreground"> ({m.size})</span> : null}</span>
-                    <IconBtn title="Remove material" danger onClick={() => ctx.setMaterials(prev => prev.filter(x => x.id !== m.id))}><Trash2 className="size-4" /></IconBtn>
+                    <IconBtn title="Remove material" danger onClick={() => void removeMaterial(m.id)}><Trash2 className="size-4" /></IconBtn>
                   </div>
                 ))}
               </div>
@@ -633,18 +685,18 @@ function ClassDetail() {
                     id="mat-file"
                     label="Upload attachment"
                     fileName={matName && !matUrl ? matName : ""}
-                    onFileChange={(name) => { setMatName(name); setMatUrl(""); setMatSize("file"); }}
+                    onFileChange={(name) => { setMatName(name); setMatUrl(""); setMatErr("File attachment is not supported by the current material API. Use a link or clear the selected file."); }}
                     onFileSelected={(file) => {
                       if (!file) { setMatFile(null); return; }
                       setMatFile({ name: file.name, mimeType: file.type || "application/octet-stream", size: file.size, url: URL.createObjectURL(file) });
                     }}
-                    hint="Upload course outline or supporting material file"
+                    hint="Upload subject outline or supporting material file"
                   />
-                  {matFile && <p className="text-xs text-muted-foreground">Stored file: {matFile.name} · {matFile.mimeType} · {matFile.size} bytes</p>}
+                  {matFile && <p className="text-xs text-amber-700">Selected locally only: {matFile.name}. The existing backend API cannot attach a file to a material, so this file will not be stored.</p>}
                 </div>
-                <div className="space-y-1"><Label htmlFor="mat-name">Name</Label><Input id="mat-name" value={matName} onChange={e => setMatName(e.target.value)} placeholder="Course outline / material name" /></div>
-                <div className="space-y-1"><Label htmlFor="mat-url">Link URL (optional)</Label><Input id="mat-url" value={matUrl} onChange={e => { setMatUrl(e.target.value); if (e.target.value) setMatSize(""); }} placeholder="https://..." /></div>
-                <Button size="sm" onClick={addMaterial}>Add</Button>
+                <div className="space-y-1"><Label htmlFor="mat-name">Name</Label><Input id="mat-name" value={matName} onChange={e => setMatName(e.target.value)} placeholder="Subject outline / material name" /></div>
+                <div className="space-y-1"><Label htmlFor="mat-url">Link URL (optional)</Label><Input id="mat-url" value={matUrl} onChange={e => { setMatUrl(e.target.value); if (e.target.value) setMatErr(""); }} placeholder="https://..." /></div>
+                <Button size="sm" disabled={saving} onClick={() => void addMaterial()}>{saving ? "Saving…" : "Add"}</Button>
                 {matErr && <p className="text-xs text-red-600 md:col-span-3">{matErr}</p>}
               </div>
             </CardContent>
@@ -768,6 +820,7 @@ function ClassDetail() {
                           {vivaRequired ? "Viva is required for physical assignments and projects." : "No viva for this item."}
                         </p>
                         <div className="md:col-span-2 space-y-2">
+                          <p className="text-xs text-amber-700">The current assignment/assessment APIs do not store close time, submission requirements, submission mode for assignments, or the selected document. Those form values are not submitted.</p>
                           <div className="flex items-center justify-between"><Label>Submission requirements</Label><Button size="sm" variant="outline" onClick={() => setAct((prev) => ({ ...prev, requirements: [...prev.requirements, { type: "written_work", isRequired: false }] }))}><Plus className="size-4" /> Add requirement</Button></div>
                           {act.requirements.map((r, index) => (
                             <div key={index} className="grid items-end gap-2 sm:grid-cols-[1fr_auto_auto]">
@@ -799,11 +852,11 @@ function ClassDetail() {
                             }}
                             hint="Upload question paper, brief, or instructions file. Required for assignments, quizzes, projects, and exams."
                           />
-                          {actFile && <p className="text-xs text-muted-foreground">Stored file: {actFile.name} · {actFile.mimeType} · {actFile.size} bytes</p>}
+                          {actFile && <p className="text-xs text-amber-700">Selected locally only: {actFile.name}. This API does not upload or associate the document.</p>}
                         </div>
                         <div className="space-y-2 md:col-span-2"><Label>Instructions</Label><Textarea value={act.instructions} onChange={e => setAct({ ...act, instructions: e.target.value })} /></div>
                         {actErr && <p className="text-xs text-red-600 md:col-span-2">{actErr}</p>}
-                        <div className="md:col-span-2 flex gap-2"><Button size="sm" onClick={saveAssessment}>{editActId ? "Save assessment" : "Create assessment"}</Button><Button size="sm" variant="ghost" onClick={closeAssessmentForm}>Cancel</Button></div>
+                        <div className="md:col-span-2 flex gap-2"><Button size="sm" disabled={saving} onClick={() => void saveAssessment()}>{saving ? "Saving…" : editActId ? "Save assessment" : "Create assessment"}</Button><Button size="sm" variant="ghost" onClick={closeAssessmentForm}>Cancel</Button></div>
                       </>
                     ) : (
                       <>
@@ -812,7 +865,7 @@ function ClassDetail() {
                         <div className="space-y-2"><Label>End</Label><Input type="datetime-local" value={evt.endAt} onChange={(e) => setEvt({ ...evt, endAt: e.target.value })} /></div>
                         <div className="space-y-2 md:col-span-2"><Label>Room (optional)</Label><Input value={evt.room} onChange={(e) => setEvt({ ...evt, room: e.target.value })} /></div>
                         {evtErr && <p className="text-xs text-red-600 md:col-span-2">{evtErr}</p>}
-                        <div className="md:col-span-2 flex gap-2"><Button size="sm" onClick={saveEvent}>{editEvtId ? "Save class session" : "Add class session"}</Button><Button size="sm" variant="ghost" onClick={() => { setShowAddForm(false); setEditEvtId(null); setEvt({ title: "", startAt: "", endAt: "", room: "" }); setEvtErr(""); }}>Cancel</Button></div>
+                        <div className="md:col-span-2 flex gap-2"><Button size="sm" disabled={saving} onClick={() => void saveEvent()}>{saving ? "Saving…" : editEvtId ? "Save class session" : "Add class session"}</Button><Button size="sm" variant="ghost" onClick={() => { setShowAddForm(false); setEditEvtId(null); setEvt({ title: "", startAt: "", endAt: "", room: "" }); setEvtErr(""); }}>Cancel</Button></div>
                       </>
                     )}
                   </div>
@@ -849,15 +902,15 @@ function ClassDetail() {
                               <div className="flex items-center gap-1">
                                 <Link to={`/teacher/grading?assessment=${a.id}`} title="Open grading queue" aria-label="Open grading queue" className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ExternalLink className="size-4" /></Link>
                                 {supportsQuestions && <IconBtn title="Manage assessment questions" onClick={() => setQActId(qActId === a.id ? "" : a.id)}><HelpCircle className="size-4" /></IconBtn>}
-                                <IconBtn title="Edit assessment" onClick={() => openEditAssessment(a)}><Pencil className="size-4" /></IconBtn>
-                                <IconBtn title="Delete assessment" danger onClick={() => ctx.setAssessments((prev) => prev.filter((x) => x.id !== a.id))}><Trash2 className="size-4" /></IconBtn>
+                                <IconBtn title={a.itemType === "assignment" ? "Assignment editing is not supported by the existing wrapper" : "Edit assessment"} onClick={() => { setApiError(""); if (a.itemType === "assignment") setApiError("Assignment editing is not available: the existing teacher API wrapper has no update operation."); else openEditAssessment(a); }}><Pencil className="size-4" /></IconBtn>
+                                <IconBtn title={a.itemType === "assignment" ? "Assignment deletion is not supported by the existing wrapper" : "Delete assessment"} danger onClick={() => void removeAssessment(a)}><Trash2 className="size-4" /></IconBtn>
                               </div>
                             </div>
                             {qActId === a.id && supportsQuestions && (
                               <div className="space-y-3 rounded border p-3 text-sm">
                                 <p className="font-medium">Assessment questions</p>
                                 <div className="space-y-2">{actQuestions.map(q => (
-                                  <div key={q.id} className="rounded border px-3 py-2"><div className="flex justify-between gap-2"><p className="font-medium">{q.text}</p><IconBtn title="Remove question" danger onClick={() => ctx.setAssessmentQuestions(prev => prev.filter(x => x.id !== q.id))}><Trash2 className="size-4" /></IconBtn></div><p className="text-xs text-muted-foreground capitalize">{q.type} · {q.marks} marks{q.options ? ` · Options: ${q.options.join(", ")} · Correct: ${q.correctOption}` : ""}</p></div>
+                                  <div key={q.id} className="rounded border px-3 py-2"><p className="font-medium">{q.text}</p><p className="text-xs text-muted-foreground capitalize">{q.type} · {q.marks} marks{q.options ? ` · Options: ${q.options.join(", ")} · Correct: ${q.correctOption}` : ""}</p></div>
                                 ))}</div>
                                 <div className="grid gap-2 md:grid-cols-2">
                                   <div className="space-y-1"><Label>Type</Label><Select value={aq.type} onValueChange={(v) => v && setAq({ ...aq, type: v as AssessmentQuestion["type"] })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="mcq">MCQ</SelectItem><SelectItem value="written">Written</SelectItem></SelectContent></Select></div>
@@ -865,7 +918,7 @@ function ClassDetail() {
                                   <div className="space-y-1 md:col-span-2"><Label>Question text</Label><Textarea value={aq.text} onChange={e => setAq({ ...aq, text: e.target.value })} /></div>
                                   {aq.type === "mcq" && <><div className="space-y-1"><Label>Options (comma-separated)</Label><Input value={aq.options} onChange={e => setAq({ ...aq, options: e.target.value })} /></div><div className="space-y-1"><Label>Correct option index (0-based)</Label><Input type="number" value={aq.correctOption} onChange={e => setAq({ ...aq, correctOption: e.target.value })} /></div></>}
                                   {aqErr && <p className="text-xs text-red-600 md:col-span-2">{aqErr}</p>}
-                                  <div className="md:col-span-2"><Button size="sm" onClick={addAssessmentQuestion}>Add question</Button></div>
+                                  <div className="md:col-span-2 space-y-1"><Button size="sm" variant="outline" onClick={addAssessmentQuestion}>Add question</Button>{aqErr && <p role="alert" className="text-xs text-amber-700">{aqErr}</p>}</div>
                                 </div>
                               </div>
                             )}
