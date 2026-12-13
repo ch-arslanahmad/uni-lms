@@ -32,15 +32,15 @@ interface ResultRow {
 }
 
 interface SemesterChoice {
-  semesterId: number;
+  key: number;
   semesterNo?: number | null;
-  termName?: string | null;
+  semesterIds: number[];
 }
 
 const columns: Column<ResultRow>[] = [
   {
     key: "sectionCode",
-    label: "Course",
+    label: "Subject",
     render: (row) => (
       <div>
         <p className="font-medium">{row.subjectCode ?? row.sectionCode}</p>
@@ -88,10 +88,7 @@ function resultRow(section: StudentSection, result?: StudentResultCourse, semest
 }
 
 function semesterLabel(semester: SemesterChoice) {
-  return [
-    semester.semesterNo == null ? null : `Semester ${semester.semesterNo}`,
-    semester.termName,
-  ].filter(Boolean).join(" · ") || `Semester ${semester.semesterId}`;
+  return `Semester ${semester.semesterNo ?? semester.key}`;
 }
 
 function ResultsPage() {
@@ -117,46 +114,52 @@ function ResultsPage() {
         setResults(value);
         setSections(enrolledSections);
         setSemesterRecords(allSemesters);
+        const semesterById = new Map(allSemesters.map((record) => [record.semesterId, record]));
         const latestEnrolled = enrolledSections.reduce<number | null>(
-          (latest, section) => section.semesterId != null && (latest == null || section.semesterId > latest)
-            ? section.semesterId
-            : latest,
+          (latest, section) => {
+            if (section.semesterId == null) return latest;
+            const key = semesterById.get(section.semesterId)?.semesterNo ?? section.semesterId;
+            return latest == null || key > latest ? key : latest;
+          },
           null,
         );
-        setSelected(latestEnrolled ?? value.semesters.at(-1)?.semesterId ?? null);
+        setSelected(latestEnrolled ?? value.semesters.at(-1)?.semesterNo ?? value.semesters.at(-1)?.semesterId ?? null);
       })
       .catch(() => setError("Results could not be loaded."))
       .finally(() => setLoading(false));
   }, [userId]);
 
   const semesters = useMemo(() => {
-    const byId = new Map<number, SemesterChoice>();
+    const byKey = new Map<number, SemesterChoice>();
     const semesterById = new Map(semesterRecords.map((record) => [record.semesterId, record]));
-    results?.semesters.forEach((semester: StudentResultSemester) => {
-      byId.set(semester.semesterId, {
-        semesterId: semester.semesterId,
-        semesterNo: semester.semesterNo,
-        termName: semester.termName,
-      });
-    });
+    const resultById = new Map((results?.semesters ?? []).map((semester: StudentResultSemester) => [semester.semesterId, semester]));
     sections.forEach((section) => {
       if (section.semesterId == null) return;
-      const existing = byId.get(section.semesterId);
+      const resultSemester = resultById.get(section.semesterId);
       const semesterRecord = semesterById.get(section.semesterId);
-      byId.set(section.semesterId, {
-        semesterId: section.semesterId,
-        semesterNo: existing?.semesterNo ?? semesterRecord?.semesterNo,
-        termName: existing?.termName ?? semesterRecord?.termYear ?? section.termName,
-      });
+      const semesterNo = resultSemester?.semesterNo ?? semesterRecord?.semesterNo;
+      const key = semesterNo ?? section.semesterId;
+      const existing = byKey.get(key);
+      if (existing) {
+        if (!existing.semesterIds.includes(section.semesterId)) {
+          existing.semesterIds.push(section.semesterId);
+        }
+      } else {
+        byKey.set(key, {
+          key,
+          semesterNo,
+          semesterIds: [section.semesterId],
+        });
+      }
     });
-    return [...byId.values()].sort((a, b) => a.semesterId - b.semesterId);
+    return [...byKey.values()].sort((a, b) => a.key - b.key);
   }, [results, sections, semesterRecords]);
 
-  const semester = semesters.find((item) => item.semesterId === selected);
-  const semesterResult = results?.semesters.find((item) => item.semesterId === selected);
+  const semester = semesters.find((item) => item.key === selected);
+  const semesterResult = results?.semesters.find((item) => semester?.semesterIds.includes(item.semesterId));
   const resultBySection = new Map((results?.courses ?? []).map((course) => [course.sectionId, course]));
   const rows = sections
-    .filter((section) => section.semesterId === selected)
+    .filter((section) => section.semesterId != null && semester?.semesterIds.includes(section.semesterId))
     .map((section) => {
       const semesterNo = semesterRecords.find((record) => record.semesterId === section.semesterId)?.semesterNo;
       return resultRow(section, resultBySection.get(section.sectionId), semesterNo);
@@ -173,7 +176,7 @@ function ResultsPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatMetric label="CGPA" value={results && results.courses.length > 0 ? results.cgpa.toFixed(2) : "—"} highlight />
         <StatMetric label="Semester GPA" value={semesterResult ? semesterResult.semesterGpa.toFixed(2) : "—"} />
-        <StatMetric label="Courses enrolled" value={sections.length} />
+        <StatMetric label="Subjects enrolled" value={sections.length} />
         <StatMetric label="Credits earned" value={results?.totalCredits ?? 0} />
       </div>
       {loading ? (
@@ -184,7 +187,7 @@ function ResultsPage() {
         <>
           <div className="flex flex-wrap gap-2">
             {semesters.map((item) => (
-              <Button key={item.semesterId} size="sm" variant={selected === item.semesterId ? "default" : "outline"} onClick={() => setSelected(item.semesterId)}>
+              <Button key={item.key} size="sm" variant={selected === item.key ? "default" : "outline"} onClick={() => setSelected(item.key)}>
                 {semesterLabel(item)}
               </Button>
             ))}

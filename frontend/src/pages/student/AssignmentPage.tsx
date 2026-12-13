@@ -43,7 +43,7 @@ function AssignmentPage() {
     setBackendError(null);
     Promise.all([
       studentApi.getAssignment(numericAssignmentId),
-      studentApi.listAssignmentSubmissions(numericAssignmentId),
+      studentApi.listAssignmentSubmissions(numericAssignmentId).catch(() => []),
     ])
       .then(async ([assignment, submissions]) => {
         if (!active) return;
@@ -116,8 +116,8 @@ function AssignmentPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[
-        { label: "My courses", to: "/student/courses" },
-        { label: "Course", to: `/student/courses/${backendAssignment?.sectionId}` },
+        { label: "My subjects", to: "/student/courses" },
+        { label: "Subject", to: `/student/courses/${backendAssignment?.sectionId}` },
         { label: "Assignment" },
       ]} />
       <div className="flex flex-wrap items-start justify-between gap-3">

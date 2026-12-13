@@ -178,12 +178,12 @@ function QuizPage() {
     setBackendError(undefined);
     void Promise.all([
       studentQuizApi.getAssessment(backendAssessmentId),
-      studentQuizApi.listQuestions(backendAssessmentId),
-      studentQuizApi.getMyAttempt(backendAssessmentId),
+      studentQuizApi.listQuestions(backendAssessmentId).catch(() => []),
+      studentQuizApi.getMyAttempt(backendAssessmentId).catch(() => undefined),
     ]).then(async ([assessment, questions, attempt]) => {
       const optionEntries = await Promise.all(questions.map(async (question) => [
         question.assessmentQuestionId,
-        await studentQuizApi.listOptions(question.assessmentQuestionId),
+        await studentQuizApi.listOptions(question.assessmentQuestionId).catch(() => []),
       ] as const));
       if (cancelled) return;
       setBackendAssessment(assessment);
@@ -277,7 +277,7 @@ function QuizPage() {
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[
         { label: "My courses", to: "/student/courses" },
-        { label: offering?.code ?? "Course", to: offering ? `/student/courses/${offering.offeringId}` : undefined },
+        { label: offering?.code ?? "Subject", to: offering ? `/student/courses/${offering.offeringId}` : undefined },
         { label: title },
       ]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
