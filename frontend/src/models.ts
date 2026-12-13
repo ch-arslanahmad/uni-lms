@@ -111,6 +111,7 @@ export interface AcademicTermRow {
   startDate: string;
   endDate: string;
   isActive: boolean;
+  datesheetPublished?: boolean;
 }
 
 // Raw rows live in src/mock/ (README: Phase 1 runs on src/mock/).
@@ -286,7 +287,7 @@ export const adminStats: StatCardInfo[] = [
     label: "Departments",
     href: "/admin/academics?tab=departments",
   },
-  { value: subjects.length, label: "Courses", href: "/admin/academics?tab=courses" },
+  { value: subjects.length, label: "Subjects", href: "/admin/academics?tab=courses" },
   { value: teachers.length, label: "Teachers", href: "/admin/teachers" },
   { value: students.length, label: "Students", href: "/admin/students" },
 ];
