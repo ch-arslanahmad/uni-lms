@@ -61,7 +61,7 @@ SELECT
         'Urdu',
         'Islamic Studies',
         'Law'
-    ])[((i - 1) % 20) + 1] || ' - Campus ' || (((i - 1) / 20) + 1)
+    ])[((i - 1) % 20) + 1]
 FROM generate_series(1, 100) AS i;
 
 -- ---------------------------------------------------------------------------
@@ -151,7 +151,7 @@ SELECT
             'BS Islamic Studies',
             'LLB'
         ])[((i - 1) % 20) + 1]
-    END || ' - Campus ' || (((i - 1) / 20) + 1),
+    END,
     CASE i % 10
         WHEN 1 THEN 'ms'
         WHEN 2 THEN 'mphil'
@@ -402,7 +402,10 @@ SELECT
     ]::time[])[((i - 1) % 5) + 1],
     'Room ' || (200 + i),
     sem.start_date,
-    sem.end_date,
+    -- Classes stop the day before the midterm (start_date + 45) so no seeded
+    -- recurring slot overlaps a seeded exam date; the reject_class_exam_overlap
+    -- trigger rejects a class and an exam of the same weekday inside one window.
+    sem.start_date + 44,
     adm.user_id
 FROM generate_series(1, 60) AS i
 JOIN section sec

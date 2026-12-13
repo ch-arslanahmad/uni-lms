@@ -254,10 +254,56 @@ ON class_schedule
 FOR EACH ROW
 EXECUTE FUNCTION reject_overlapping_class_schedule();
 
--- TODO(issue #3): add a trigger (and a mirror on exam_datesheet) rejecting a
--- class_schedule row whose weekday falls inside an exam date for the same
--- section, within the slot's effective range. The API enforces this in the
--- service layer for now; the trigger is the database-level guarantee.
+-- Reject a recurring class and an exam date for the same section on the same
+-- weekday while the class slot is effective. The service checks this too, but
+-- the database trigger closes the race between concurrent writers.
+CREATE OR REPLACE FUNCTION reject_class_exam_overlap()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    conflicting BOOLEAN;
+BEGIN
+    IF TG_TABLE_NAME = 'class_schedule' THEN
+        SELECT EXISTS (
+            SELECT 1
+            FROM exam_datesheet exam
+            WHERE exam.section_id = NEW.section_id
+              AND lower(to_char(exam.exam_date, 'FMDay')) = lower(NEW.day_of_week)
+              AND exam.exam_date >= NEW.effective_from
+              AND (
+                  NEW.effective_until IS NULL
+                  OR exam.exam_date <= NEW.effective_until
+              )
+        ) INTO conflicting;
+    ELSE
+        SELECT EXISTS (
+            SELECT 1
+            FROM class_schedule schedule
+            WHERE schedule.section_id = NEW.section_id
+              AND lower(schedule.day_of_week) = lower(to_char(NEW.exam_date, 'FMDay'))
+              AND NEW.exam_date >= schedule.effective_from
+              AND (
+                  schedule.effective_until IS NULL
+                  OR NEW.exam_date <= schedule.effective_until
+              )
+        ) INTO conflicting;
+    END IF;
+
+    IF conflicting THEN
+        RAISE EXCEPTION 'class schedule overlaps an exam date for this section'
+            USING ERRCODE = '23P01';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER class_schedule_reject_exam_overlap
+BEFORE INSERT OR UPDATE OF section_id, day_of_week, effective_from, effective_until
+ON class_schedule
+FOR EACH ROW
+EXECUTE FUNCTION reject_class_exam_overlap();
 
 -- Exam datesheet: mid/final schedule the admin defines and publishes. Semester,
 -- class code and weekday are derived, not stored.
@@ -289,6 +335,12 @@ COMMENT ON TABLE exam_datesheet IS
 COMMENT ON COLUMN exam_datesheet.section_id IS
     'Course offering whose exam is scheduled. One midterm and one final per section.';
 
+CREATE TRIGGER exam_datesheet_reject_class_overlap
+BEFORE INSERT OR UPDATE OF section_id, exam_date
+ON exam_datesheet
+FOR EACH ROW
+EXECUTE FUNCTION reject_class_exam_overlap();
+
 -- Assignments and submissions
 
 -- Grading category vocabulary. Kept as rows, not column names,
@@ -314,8 +366,38 @@ CREATE TABLE IF NOT EXISTS grading_weight (
 COMMENT ON TABLE grading_weight IS
     'Per-section weight for one grading category. Six rows per section must total 100 percent; the sum is cross-row and checked in GradingWeightService, not by a CHECK.';
 
--- TODO: add a statement-level trigger rejecting partial six-row writes and checking total 100.
--- Deferred: the API replaces all six at once; UNIQUE and the FK already block partial rows.
+CREATE OR REPLACE FUNCTION validate_grading_weight_set()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    affected_section_id INTEGER;
+    weight_count INTEGER;
+    weight_total NUMERIC(7, 2);
+BEGIN
+    affected_section_id := COALESCE(NEW.section_id, OLD.section_id);
+
+    SELECT COUNT(*)::INTEGER, COALESCE(SUM(weight_percent), 0)
+    INTO weight_count, weight_total
+    FROM grading_weight
+    WHERE section_id = affected_section_id;
+
+    IF weight_count <> 6 OR weight_total <> 100 THEN
+        RAISE EXCEPTION
+            'section % must have exactly six grading weights totaling 100 percent',
+            affected_section_id
+            USING ERRCODE = '23514';
+    END IF;
+
+    RETURN NULL;
+END;
+$$;
+
+CREATE CONSTRAINT TRIGGER grading_weight_set_is_valid
+AFTER INSERT OR UPDATE OR DELETE ON grading_weight
+DEFERRABLE INITIALLY DEFERRED
+FOR EACH ROW
+EXECUTE FUNCTION validate_grading_weight_set();
 
 -- General assignments and labs: a deliverable students hand in as a file or physically, with its opens time and due date.
 CREATE TABLE IF NOT EXISTS assignment (
@@ -503,10 +585,15 @@ CREATE TABLE IF NOT EXISTS viva_record (
 CREATE TABLE IF NOT EXISTS file_record (
     file_record_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     submission_id INTEGER REFERENCES assignment_submission (submission_id) ,
+
+    -- parent columns
     assessment_attempt_id INTEGER REFERENCES assessment_attempt (assessment_attempt_id),
     assessment_answer_id INTEGER REFERENCES assessment_answer (assessment_answer_id),
     assessment_id INTEGER REFERENCES assessment (assessment_id),
     learning_material_id INTEGER REFERENCES learning_material (learning_material_id),
+
+
+    -- is this file a saved report
     saved_report_key TEXT,
     saved_by INTEGER REFERENCES user_account (user_id),
     original_name TEXT NOT NULL,
