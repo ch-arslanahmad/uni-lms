@@ -34,9 +34,9 @@ export interface FormDialogProps {
   initialValues?: Record<string, string>;
   submitLabel?: string;
   /** Returns an error message to display, or null when the save succeeded. */
-  onSubmit: (values: Record<string, string>) => string | null;
+  onSubmit: (values: Record<string, string>) => string | null | Promise<string | null>;
   /** Returns an error message (e.g. delete guard), or null on success. */
-  onDelete?: () => string | null;
+  onDelete?: () => string | null | Promise<string | null>;
 }
 
 export function FormDialog({
@@ -52,6 +52,7 @@ export function FormDialog({
 }: FormDialogProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   // Reset the form each time the dialog opens (new entity or another row).
   useEffect(() => {
@@ -71,7 +72,8 @@ export function FormDialog({
   const setValue = (name: string, value: string) =>
     setValues((prev) => ({ ...prev, [name]: value }));
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (pending) return;
     const missing = fields.filter(
       (f) => f.required !== false && !values[f.name]?.trim(),
     );
@@ -79,14 +81,37 @@ export function FormDialog({
       setError(`Required: ${missing.map((f) => f.label).join(", ")}.`);
       return;
     }
-    const result = onSubmit(values);
-    if (result) setError(result);
-    else onOpenChange(false);
+    setPending(true);
+    setError(null);
+    try {
+      const result = await onSubmit(values);
+      if (result) setError(result);
+      else onOpenChange(false);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "The server rejected the change.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!onDelete || pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      const result = await onDelete();
+      if (result) setError(result);
+      else onOpenChange(false);
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "The server rejected the change.");
+    } finally {
+      setPending(false);
+    }
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[440px]">
+    <Dialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next); }}>
+      <DialogContent className="sm:max-w-[440px]" showCloseButton={!pending}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
@@ -102,7 +127,7 @@ export function FormDialog({
                 <select
                   id={field.name}
                   value={values[field.name] ?? ""}
-                  disabled={field.disabled}
+                  disabled={pending || field.disabled}
                   onChange={(e) => setValue(field.name, e.target.value)}
                   className="col-span-3 flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-xs disabled:opacity-60"
                 >
@@ -117,7 +142,7 @@ export function FormDialog({
                   id={field.name}
                   type={field.type ?? "text"}
                   value={values[field.name] ?? ""}
-                  disabled={field.disabled}
+                  disabled={pending || field.disabled}
                   placeholder={field.placeholder}
                   onChange={(e) => setValue(field.name, e.target.value)}
                   className="col-span-3 h-8 text-xs"
@@ -140,20 +165,17 @@ export function FormDialog({
               variant="destructive"
               size="sm"
               className="mr-auto"
-              onClick={() => {
-                const result = onDelete();
-                if (result) setError(result);
-                else onOpenChange(false);
-              }}
+              disabled={pending}
+              onClick={() => void handleDelete()}
             >
               Delete
             </Button>
           )}
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" size="sm" onClick={handleSubmit}>
-            {submitLabel}
+          <Button type="button" size="sm" disabled={pending} onClick={() => void handleSubmit()}>
+            {pending ? "Saving…" : submitLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -52,7 +52,7 @@ function StudentLayout() {
         question: `${row.title}: ${row.body}`,
         askedAt: row.createdAt,
         contextType: row.assignmentId || row.assessmentId ? "event" : "course",
-        contextLabel: section?.subjectCode ?? section?.sectionCode ?? "Course",
+        contextLabel: section?.subjectCode ?? section?.sectionCode ?? "Subject",
         contextTo,
         status: row.reply ? "resolved" : "open",
         visibility: row.visibility,

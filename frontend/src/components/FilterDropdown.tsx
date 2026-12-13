@@ -6,10 +6,13 @@ import {
   SelectValue,
 } from "./ui/select";
 
-function formatOption(option: string) {
-  return option === "all"
+function formatOption(option: string | null | undefined) {
+  const safeOption = typeof option === "string" ? option : "";
+  return safeOption === "all"
     ? "All"
-    : option.charAt(0).toUpperCase() + option.slice(1);
+    : safeOption
+      ? safeOption.charAt(0).toUpperCase() + safeOption.slice(1)
+      : "All";
 }
 
 function FilterDropdown({
@@ -21,6 +24,10 @@ function FilterDropdown({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const safeFilters = filters.filter(
+    (option): option is string => typeof option === "string" && option.trim().length > 0,
+  );
+
   return (
     <Select
       value={value}
@@ -34,7 +41,7 @@ function FilterDropdown({
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {filters.map((option) => (
+        {safeFilters.map((option) => (
           <SelectItem key={option} value={option}>
             {formatOption(option)}
           </SelectItem>

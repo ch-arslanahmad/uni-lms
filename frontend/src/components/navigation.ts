@@ -23,7 +23,7 @@ export const APP_NAVIGATION: Record<Role, AppNavigationLink[]> = {
   ],
   [Role.student]: [
     { label: "Dashboard", href: "/student", end: true },
-    { label: "My Courses", href: "/student/courses" },
+    { label: "My Subjects", href: "/student/courses" },
     { label: "Results", href: "/student/results" },
     { label: "Questions", href: "/student/questions" },
     { label: "Timetable", href: "/student/timetable" },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { type ProgramRow } from "../models";
 import {
   useAdminStore,
@@ -35,15 +35,25 @@ export function CurriculumRoadmap({
   const store = useAdminStore();
   const { departments, programs, subjects, programCurriculums } = store;
 
-  const [dept, setDept] = useState(initialDeptCode ?? departments[0]?.code ?? "CS");
+  const [dept, setDept] = useState(initialDeptCode ?? departments[0]?.code ?? "");
   const filteredPrograms = useMemo(
     () => programs.filter((p) => p.departmentCode === dept),
     [dept, programs],
   );
   const [prog, setProg] = useState(
-    initialProgramCode ?? filteredPrograms[0]?.code ?? "BSCS",
+    initialProgramCode ?? filteredPrograms[0]?.code ?? "",
   );
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    if (departments.length > 0 && !departments.some((department) => department.code === dept))
+      setDept(departments[0].code);
+  }, [departments, dept]);
+
+  useEffect(() => {
+    if (!filteredPrograms.some((program) => program.code === prog))
+      setProg(filteredPrograms[0]?.code ?? "");
+  }, [filteredPrograms, prog]);
 
   const currentProgObj: ProgramRow | undefined = programs.find((p) => p.code === prog);
 
@@ -121,6 +131,18 @@ export function CurriculumRoadmap({
 
   const [addOpen, setAddOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionPending, setActionPending] = useState(false);
+
+  async function removeCurriculumEntry(id: number) {
+    if (actionPending) return;
+    setActionPending(true);
+    setActionError(null);
+    try {
+      setActionError(await deleteCurriculumEntry(id));
+    } finally {
+      setActionPending(false);
+    }
+  }
 
   const availableSubjects = subjects.filter(
     (s) => !programCurriculums.some((c) => c.programCode === prog && c.subjectCode === s.code),
@@ -274,7 +296,8 @@ export function CurriculumRoadmap({
                                 variant="ghost"
                                 size="sm"
                                 aria-label={`Remove ${sub.code} from semester ${semester}`}
-                                onClick={() => setActionError(deleteCurriculumEntry(sub.id))}
+                                disabled={actionPending}
+                                onClick={() => void removeCurriculumEntry(sub.id)}
                               >
                                 <X size={13} className="text-muted-foreground" />
                               </Button>
@@ -296,7 +319,7 @@ export function CurriculumRoadmap({
           open={addOpen}
           onOpenChange={setAddOpen}
           title={`Add Subject to ${prog}`}
-          description="Place a catalog course into one semester of this program's roadmap."
+          description="Place a catalog subject into one semester of this program's roadmap."
           fields={[
             {
               name: "subjectCode",

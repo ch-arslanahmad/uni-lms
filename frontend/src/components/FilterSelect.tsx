@@ -7,10 +7,14 @@ function FilterSelect({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const safeFilters = filters.filter(
+    (option): option is string => typeof option === "string" && option.trim().length > 0,
+  );
+
   return (
     <>
       <div className="flex gap-2">
-        {filters.map((t) => (
+        {safeFilters.map((t) => (
           <button
             key={t}
             onClick={() => onChange(t)}
