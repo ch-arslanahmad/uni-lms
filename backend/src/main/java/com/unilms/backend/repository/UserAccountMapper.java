@@ -4,6 +4,7 @@ import com.unilms.backend.model.UserAccount;
 import com.unilms.backend.model.UserAccount.Role;
 import java.util.List;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
@@ -80,11 +81,6 @@ public interface UserAccountMapper {
     )
     Long update(UserAccount userAccount);
 
-    @Update(
-        "UPDATE user_account SET disabled = #{disabled} WHERE user_id = #{userId}"
-    )
-    int softDeleteById(
-        @Param("userId") Long userId,
-        @Param("disabled") Boolean disabled
-    );
+    @Delete("DELETE FROM user_account WHERE user_id = #{userId}")
+    int deleteById(@Param("userId") Long userId);
 }

@@ -92,8 +92,18 @@ public class UserAccountService {
         }
     }
 
-    public void setDisabled(Long userId, boolean disabled) {
-        if (userAccountMapper.softDeleteById(userId, disabled) == 0) {
+    public void delete(Long userId) {
+        UserAccount user = getById(userId);
+        if (
+            user.getGlobalRole() == Role.ADMIN &&
+            !userAccountMapper.existsAdminOtherThan(userId)
+        ) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "The only admin account cannot be deleted."
+            );
+        }
+        if (userAccountMapper.deleteById(userId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
     }

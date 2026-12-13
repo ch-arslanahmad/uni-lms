@@ -58,7 +58,7 @@ public class UsersDelegate implements UsersApiDelegate {
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteUser(Long userId) {
-        userAccountService.setDisabled(userId, true);
+        userAccountService.delete(userId);
         return ResponseEntity.noContent().build();
     }
 }
