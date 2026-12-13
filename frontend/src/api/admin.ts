@@ -2,7 +2,7 @@ import { http } from "./http";
 import type { CsvDataType } from "../mock/csvTemplates";
 
 export interface ExamDatesheetWrite {
-  examType: "midterm" | "final";
+  examType: "midterm" | "final" | "MIDTERM" | "FINAL";
   examDate: string;
   startTime: string;
   endTime: string;
@@ -12,13 +12,13 @@ export interface ExamDatesheetWrite {
 export const adminApi = {
   // Departments
   listDepartments: () => http.get<any[]>("/api/departments"),
-  createDepartment: (body: { code: string; name: string }) => http.post<any>("/api/departments", body),
-  updateDepartment: (id: number, body: { code?: string; name?: string }) =>
+  createDepartment: (body: { departmentCode: string; departmentName: string }) => http.post<any>("/api/departments", body),
+  updateDepartment: (id: number, body: { departmentCode?: string; departmentName?: string }) =>
     http.put<any>(`/api/departments/${id}`, body),
   deleteDepartment: (id: number) => http.delete(`/api/departments/${id}`),
 
   // Users
-  listUsers: (role?: string) => http.get<any[]>(role ? `/api/users?role=${encodeURIComponent(role)}` : "/api/users"),
+  listUsers: (role?: string) => http.get<any[]>(role ? `/api/users?globalRole=${encodeURIComponent(role.toUpperCase())}` : "/api/users"),
   createUser: (body: Record<string, unknown>) => http.post<any>("/api/users", body),
   updateUser: (id: number, body: Record<string, unknown>) => http.put<any>(`/api/users/${id}`, body),
   deleteUser: (id: number) => http.delete(`/api/users/${id}`),
@@ -55,7 +55,7 @@ export const adminApi = {
 
   // Teacher-Section assignments
   listTeacherSections: () => http.get<any[]>("/api/teacher-sections"),
-  assignTeacher: (body: { teacherId: number; sectionId: number }) =>
+  assignTeacher: (body: { teacherId: number; sectionId: number; assignedBy: number; assignedAt: string }) =>
     http.post<any>("/api/teacher-sections", body),
   unassignTeacher: (id: number) => http.delete(`/api/teacher-sections/${id}`),
 

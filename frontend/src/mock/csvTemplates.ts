@@ -25,7 +25,7 @@ export const csvDataOptions: DataOption[] = [
   },
   {
     id: "subjects",
-    title: "Course Catalog & Subjects",
+    title: "Subject Catalog",
     description: "Master list of subjects, credit hours, and offering departments.",
     columns: ["subject_code", "title", "department_code", "credit_hours"],
     sampleFilename: "subjects_template.csv",

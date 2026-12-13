@@ -71,6 +71,7 @@ export interface SubmissionFile {
   mimeType: string;
   size: string | number; // bytes or a preformatted string for mocks
   url: string;
+  fileRecordId?: number;
 }
 
 export interface VivaRecord {

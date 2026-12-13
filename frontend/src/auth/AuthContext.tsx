@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { http } from "../api/http";
+import { http, setToken } from "../api/http";
 import { Skeleton } from "../components/ui/skeleton";
 import { hydrateAdminStore } from "../lib/adminStore";
 import { Role } from "../models";
@@ -68,6 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (localStorage.getItem(AUTH_SESSION_KEY) !== "1") return;
 
+    // The HttpOnly cookie is the session source of truth. Drop any token left
+    // by an older login before /me so a stale Authorization header cannot win.
+    setToken(null);
     http
       .get<BackendUser>("/api/auth/me")
       .then((me) => {
@@ -88,8 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       loading,
       login: async (loginId: string, password: string) => {
+        setToken(null);
         const res = await http.post<AuthResponse>("/api/auth/login", { login: loginId, password });
         const normalized = normalizeUser(res.user);
+        setToken(res.accessToken);
         localStorage.setItem(AUTH_SESSION_KEY, "1");
         setUser(normalized);
         if (normalized.role === Role.admin) void hydrateAdminStore();
@@ -101,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } finally {
           setUser(null);
           localStorage.removeItem(AUTH_SESSION_KEY);
-          localStorage.removeItem("uni-lms.token");
+          setToken(null);
         }
       },
     }),

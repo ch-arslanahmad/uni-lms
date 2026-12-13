@@ -13,6 +13,7 @@ const DEMO_ACCOUNTS = [
   { label: "Admin", username: "admin001" },
   { label: "Teacher", username: "teacher001" },
   { label: "Student", username: "student001" },
+  { label: "Student · full demo data", username: "student026" },
 ];
 
 function LoginPage() {
@@ -114,7 +115,7 @@ function LoginPage() {
       </Card>
 
       {role && user && (
-        <Button variant="ghost" size="sm" onClick={logout}>
+        <Button variant="ghost" size="sm" onClick={() => void logout().catch(() => undefined)}>
           Sign out ({user.username} · {role})
         </Button>
       )}
