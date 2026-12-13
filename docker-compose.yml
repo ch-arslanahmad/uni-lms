@@ -1,7 +1,6 @@
 services:
   seaweedfs:
     image: chrislusf/seaweedfs:4.57
-    container_name: object-storage-lms
     command: server -s3 -dir=/data
     ports:
       - "8333:8333"
@@ -25,7 +24,6 @@ services:
 
   seaweedfs-init:
     image: amazon/aws-cli:2.43.6
-    container_name: uni-lms-seaweedfs-init
     depends_on:
       seaweedfs:
         condition: service_healthy
@@ -47,7 +45,6 @@ services:
 
   db:
     image: postgres:16.16-alpine3.25
-    container_name: db_lms
     environment:
       POSTGRES_DB: uni_lms
       POSTGRES_USER: uni_lms
@@ -69,7 +66,6 @@ services:
     build:
       context: ./backend
     image: uni-lms-backend:dev
-    container_name: backend_lms
     depends_on:
       db:
         condition: service_healthy
@@ -100,7 +96,6 @@ services:
     build:
       context: ./frontend
     image: uni-lms-frontend:dev
-    container_name: lms-frontend
     depends_on:
       backend:
         condition: service_healthy

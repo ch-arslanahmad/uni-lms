@@ -1,3 +1,7 @@
 .idea/
 /tests/
 .env
+.opencode/
+all-service-mapper-methods.txt
+uni-lms-report-inputs.zip
+backend/curl.sh
