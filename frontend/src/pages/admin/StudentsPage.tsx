@@ -8,7 +8,7 @@ const StudentColumns: Column<Student>[] = [
   { key: "id", label: "ID" },
   { key: "name", label: "Name" },
   { key: "email", label: "Email" },
-  { key: "course", label: "Course" },
+  { key: "course", label: "Subject" },
   { key: "semester", label: "Semester" },
   { key: "section", label: "Section" },
   { key: "department", label: "Department" },

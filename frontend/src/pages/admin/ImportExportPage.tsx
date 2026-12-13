@@ -9,13 +9,13 @@ import {
   type CsvDataType,
   type DataOption,
 } from "../../mock/csvTemplates";
-import { parseCsv, toCsv, downloadCsv, type ParsedCsv } from "../../lib/csv";
+import { parseCsv, downloadCsv, type ParsedCsv } from "../../lib/csv";
 import { adminApi } from "../../api/admin";
 import { ApiError } from "../../api/http";
-import {
-  validateIngest,
-  type IngestError,
-} from "../../lib/adminStore";
+import { hydrateAdminStore } from "../../lib/adminStore";
+
+interface IngestError { row: number; message: string }
+interface ImportCredential { row: number; username: string; email: string; oneTimePassword: string }
 
 const PREVIEW_ROWS = 8;
 
@@ -26,7 +26,10 @@ export default function ImportExportPage() {
   const [uploadStatus, setUploadStatus] = useState<"idle" | "success" | "error">("idle");
   const [parsed, setParsed] = useState<ParsedCsv | null>(null);
   const [errors, setErrors] = useState<IngestError[]>([]);
+  const [credentials, setCredentials] = useState<ImportCredential[]>([]);
+  const [transferError, setTransferError] = useState<string | null>(null);
   const [appliedCount, setAppliedCount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
 
   const activeOption = csvDataOptions.find((opt) => opt.id === selectedType) ?? csvDataOptions[0];
 
@@ -34,51 +37,64 @@ export default function ImportExportPage() {
     setSelectedFile(null);
     setParsed(null);
     setErrors([]);
+    setCredentials([]);
+    setTransferError(null);
     setUploadStatus("idle");
     setAppliedCount(0);
   };
 
-  // Parse + validate the whole file client-side before anything is applied.
+  // Parse for preview; the backend owns CSV validation and transactional import.
   const handleFileChange = async (file: File | null) => {
     resetImport();
     if (!file) return;
     setSelectedFile(file);
     const text = await file.text();
     const result = parseCsv(text);
-    const rowErrors = validateIngest(selectedType, result.headers, result.rows);
     setParsed(result);
-    setErrors(rowErrors);
-    if (rowErrors.length) setUploadStatus("error");
+    setErrors(result.headers.length && result.rows.length ? [] : [{ row: 0, message: "The CSV must contain a header row and at least one data row." }]);
+    if (!result.headers.length || !result.rows.length) setUploadStatus("error");
   };
 
   const handleRunIngest = async () => {
     if (!selectedFile) return;
+    setIsUploading(true);
+    setTransferError(null);
     try {
       const res = await adminApi.importCsv(selectedType, selectedFile);
-      setAppliedCount(res?.importedCount ?? parsed?.rows.length ?? 0);
-      setUploadStatus("success");
-      setErrors([]);
+      const rowErrors = (res.rowErrors ?? []).map((error: { row: number; field: string; message: string }) => ({
+        row: error.row,
+        message: error.row === 0 ? error.message : `${error.field}: ${error.message}`,
+      }));
+      setErrors(rowErrors);
+      setAppliedCount(res.insertedCount ?? 0);
+      setCredentials(rowErrors.length === 0 ? res.credentials ?? [] : []);
+      setUploadStatus(rowErrors.length === 0 ? "success" : "error");
+      if (rowErrors.length === 0) await hydrateAdminStore();
     } catch (err) {
-      setErrors([{ row: 0, message: err instanceof ApiError ? err.message : "Import failed." }]);
+      setTransferError(err instanceof ApiError ? err.message : "Import failed.");
       setUploadStatus("error");
+    } finally {
+      setIsUploading(false);
     }
   };
 
   const handleDownloadTemplate = async (option: DataOption) => {
+    setTransferError(null);
     try {
       const csv = await adminApi.downloadTemplate(option.id);
       downloadCsv(option.sampleFilename, csv);
-    } catch {
-      downloadCsv(option.sampleFilename, toCsv(option.columns, []));
+    } catch (err) {
+      setTransferError(err instanceof ApiError ? err.message : "Template download failed.");
     }
   };
 
   const handleExport = async (option: DataOption) => {
+    setTransferError(null);
     try {
       const csv = await adminApi.exportCsv(option.id);
       downloadCsv(`${option.id}_export.csv`, csv);
     } catch (err) {
-      setErrors([{ row: 0, message: err instanceof ApiError ? err.message : "Export failed." }]);
+      setTransferError(err instanceof ApiError ? err.message : "Export failed.");
     }
   };
 
@@ -108,7 +124,7 @@ export default function ImportExportPage() {
 
       {uploadStatus === "success" && (
         <div className="p-2.5 text-xs rounded-md border bg-muted/30 text-muted-foreground">
-          {appliedCount} row{appliedCount === 1 ? "" : "s"} added to the mock store. Check the Users / Academics / Timetable pages.
+          The server imported {appliedCount} row{appliedCount === 1 ? "" : "s"}. Admin data has been refreshed from the API.
         </div>
       )}
 
@@ -218,9 +234,9 @@ export default function ImportExportPage() {
                 <UploadBox
                   activeOption={activeOption}
                   selectedFile={selectedFile}
-                  uploadStatus={uploadStatus}
                   onFileChange={handleFileChange}
                   onRunIngest={handleRunIngest}
+                  isUploading={isUploading}
                   onDownloadTemplate={handleDownloadTemplate}
                   preview={preview}
                   canIngest={!!parsed && errors.length === 0 && uploadStatus !== "success"}
@@ -264,6 +280,39 @@ export default function ImportExportPage() {
           },
         ]}
       />
+      {transferError && (
+        <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          {transferError}
+        </div>
+      )}
+      {credentials.length > 0 && (
+        <section className="rounded-md border p-4" aria-label="Imported account credentials">
+          <h2 className="font-semibold">One-time passwords</h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Save these credentials now. Passwords are shown only in this import response.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="p-2">Username</th>
+                  <th className="p-2">Email</th>
+                  <th className="p-2">One-time password</th>
+                </tr>
+              </thead>
+              <tbody>
+                {credentials.map((credential) => (
+                  <tr key={`${credential.row}-${credential.username}`} className="border-b">
+                    <td className="p-2">{credential.username}</td>
+                    <td className="p-2">{credential.email}</td>
+                    <td className="p-2 font-mono">{credential.oneTimePassword}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

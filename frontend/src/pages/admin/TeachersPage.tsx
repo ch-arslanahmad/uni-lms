@@ -9,7 +9,7 @@ const TeacherColumns: Column<Teacher>[] = [
   { key: "name", label: "Name" },
   { key: "email", label: "Email" },
   { key: "department", label: "Department" },
-  { key: "courses", label: "Courses" },
+  { key: "courses", label: "Subjects" },
 ];
 
 const TeacherFilters: TableFilter<Teacher>[] = [

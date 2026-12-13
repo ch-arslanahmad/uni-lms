@@ -24,8 +24,10 @@ import { SearchInput } from "../../components/SearchInput";
 import FilterDropdown from "../../components/FilterDropdown";
 import Tabs from "../../components/Tabs";
 import { CurriculumRoadmap } from "../../components/CurriculumRoadmap";
-import { FormDialog, type FormField } from "../../components/FormDialog";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
 
 type TabId = "roadmap" | "departments" | "courses" | "terms" | "sections";
 type DialogState =
@@ -70,6 +72,9 @@ export default function Academics() {
   const [courseDeptFilter, setCourseDeptFilter] = useState<string>("ALL");
   const [sectionTermFilter, setSectionTermFilter] = useState<string>("ALL");
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [dialogValues, setDialogValues] = useState<Record<string, string>>({});
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [dialogPending, setDialogPending] = useState(false);
 
   // Sync tab state when URL search param changes
   useEffect(() => {
@@ -118,15 +123,15 @@ export default function Academics() {
   const deptCols: Column<DepartmentRow>[] = [
     { key: "code", label: "Code" },
     { key: "name", label: "Department Name" },
-    { key: "courses", label: "Total Courses" },
+    { key: "courses", label: "Total Subjects" },
     { key: "teachers", label: "Teachers" },
     { key: "students", label: "Students" },
     editColumn<DepartmentRow>((row) => setDialog({ kind: "department", row }), "code"),
   ];
 
   const catalogCols: Column<SubjectRow>[] = [
-    { key: "code", label: "Course Code" },
-    { key: "title", label: "Course Title" },
+    { key: "code", label: "Subject Code" },
+    { key: "title", label: "Subject Title" },
     { key: "departmentCode", label: "Department" },
     { key: "creditHours", label: "Credit Hours" },
     editColumn<SubjectRow>((row) => setDialog({ kind: "subject", row }), "code"),
@@ -155,7 +160,7 @@ export default function Academics() {
   ];
 
   const sectionCols: Column<SectionRow>[] = [
-    { key: "subjectCode", label: "Course" },
+    { key: "subjectCode", label: "Subject" },
     { key: "programCode", label: "Program" },
     { key: "code", label: "Section" },
     { key: "termName", label: "Term" },
@@ -165,13 +170,22 @@ export default function Academics() {
   ];
 
   // Dialog field configs + submit handlers per entity kind
+  interface DialogField {
+    name: string;
+    label: string;
+    type?: "text" | "number" | "date" | "select";
+    options?: { value: string; label: string }[];
+    required?: boolean;
+    placeholder?: string;
+    disabled?: boolean;
+  }
   interface DialogConfig {
     title: string;
     description: string;
-    fields: FormField[];
+    fields: DialogField[];
     initialValues?: Record<string, string>;
-    onSubmit: (values: Record<string, string>) => string | null;
-    onDelete?: () => string | null;
+    onSubmit: (values: Record<string, string>) => Promise<string | null>;
+    onDelete?: () => Promise<string | null>;
   }
   const dialogConfig = useMemo<DialogConfig | null>((): DialogConfig | null => {
     if (!dialog) return null;
@@ -187,11 +201,11 @@ export default function Academics() {
       case "department":
         return {
           title: dialog.row ? "Edit Department" : "New Department",
-          description: "Department code is the unique key (e.g. CS).",
+          description: "Department code is the unique key (for example, DEP101).",
           fields: [
-            { name: "code", label: "Code", placeholder: "CS", disabled: !!dialog.row },
+            { name: "code", label: "Code", placeholder: "DEP101", disabled: !!dialog.row },
             { name: "name", label: "Name", placeholder: "Computer Science" },
-          ] as FormField[],
+          ],
           initialValues: dialog.row
             ? { code: dialog.row.code, name: dialog.row.name }
             : undefined,
@@ -201,14 +215,14 @@ export default function Academics() {
         };
       case "subject":
         return {
-          title: dialog.row ? "Edit Course" : "New Course",
-          description: "Courses belong to one department and carry credit hours.",
+          title: dialog.row ? "Edit Subject" : "New Subject",
+          description: "Subjects belong to one department and carry credit hours.",
           fields: [
             { name: "code", label: "Code", placeholder: "CS-301", disabled: !!dialog.row },
             { name: "title", label: "Title", placeholder: "Database Systems" },
             { name: "departmentCode", label: "Department", type: "select", options: deptOptions },
             { name: "creditHours", label: "Credit Hours", type: "number", placeholder: "3" },
-          ] as FormField[],
+          ],
           initialValues: dialog.row
             ? {
                 code: dialog.row.code,
@@ -227,9 +241,9 @@ export default function Academics() {
       case "term":
         return {
           title: dialog.row ? "Edit Academic Term" : "New Academic Term",
-          description: "Terms group section offerings (e.g. Fall 2026).",
+          description: "The backend represents a term with a semester number and date range (for example, Semester 1).",
           fields: [
-            { name: "name", label: "Name", placeholder: "Fall 2026", disabled: !!dialog.row },
+            { name: "name", label: "Name", placeholder: "Semester 1", disabled: !!dialog.row },
             { name: "startDate", label: "Start Date", type: "date" },
             { name: "endDate", label: "End Date", type: "date" },
             {
@@ -241,7 +255,7 @@ export default function Academics() {
                 { value: "false", label: "Archived" },
               ],
             },
-          ] as FormField[],
+          ],
           initialValues: dialog.row
             ? {
                 name: dialog.row.name,
@@ -260,11 +274,11 @@ export default function Academics() {
       case "section":
         return {
           title: dialog.row ? "Edit Section" : "New Section",
-          description: "A section offers one course to one program in a term.",
+          description: "A section offers one subject to one program in a term.",
           fields: [
             {
               name: "subjectCode",
-              label: "Course",
+              label: "Subject",
               type: "select",
               options: store.subjects.map((s) => ({ value: s.code, label: `${s.code} — ${s.title}` })),
             },
@@ -280,9 +294,9 @@ export default function Academics() {
               type: "select",
               options: store.programs.map((p) => ({ value: p.code, label: p.code })),
             },
-            { name: "code", label: "Section", placeholder: "A" },
+            { name: "code", label: "Section", placeholder: "SEC021" },
             { name: "teacherName", label: "Teacher", type: "select", options: teacherOptions, required: false },
-          ] as FormField[],
+          ],
           initialValues: dialog.row
             ? {
                 subjectCode: dialog.row.subjectCode,
@@ -308,8 +322,61 @@ export default function Academics() {
     }
   }, [dialog, store]);
 
+  useEffect(() => {
+    if (!dialogConfig) return;
+    const next: Record<string, string> = {};
+    for (const field of dialogConfig.fields) {
+      next[field.name] = dialogConfig.initialValues?.[field.name] ??
+        (field.type === "select" ? field.options?.[0]?.value ?? "" : "");
+    }
+    setDialogValues(next);
+    setDialogError(null);
+    // Only reset when the user opens a different record; store refreshes while
+    // a request is pending must not overwrite the form draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialog]);
+
+  const closeDialog = (open: boolean) => {
+    if (!open && !dialogPending) {
+      setDialog(null);
+      setDialogError(null);
+    }
+  };
+
+  const submitDialog = async () => {
+    if (!dialogConfig || dialogPending) return;
+    const missing = dialogConfig.fields.filter((field) => field.required !== false && !dialogValues[field.name]?.trim());
+    if (missing.length) {
+      setDialogError(`Required: ${missing.map((field) => field.label).join(", ")}.`);
+      return;
+    }
+    setDialogPending(true);
+    setDialogError(null);
+    try {
+      const error = await dialogConfig.onSubmit(dialogValues);
+      if (error) setDialogError(error);
+      else setDialog(null);
+    } finally {
+      setDialogPending(false);
+    }
+  };
+
+  const deleteDialogRow = async () => {
+    if (!dialogConfig?.onDelete || dialogPending) return;
+    setDialogPending(true);
+    setDialogError(null);
+    try {
+      const error = await dialogConfig.onDelete();
+      if (error) setDialogError(error);
+      else setDialog(null);
+    } finally {
+      setDialogPending(false);
+    }
+  };
+
   return (
     <div className="flex flex-col min-h-screen p-4 gap-4">
+      {store.apiError && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{store.apiError}</div>}
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-3">
         <div>
@@ -320,10 +387,10 @@ export default function Academics() {
               : tab === "departments"
               ? "Faculties & Academic Departments Directory"
               : tab === "courses"
-              ? "Master Course Directory & Subject Catalog"
+              ? "Master Subject Directory"
               : tab === "terms"
               ? "Academic Terms & Semester Calendar"
-              : "Section Offerings per Course, Program & Term"}
+              : "Section Offerings per Subject, Program & Term"}
           </p>
         </div>
       </div>
@@ -355,7 +422,7 @@ export default function Academics() {
           },
           {
             id: "courses",
-            label: "Courses",
+            label: "Subjects",
             content: (
               <div className="flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -422,17 +489,44 @@ export default function Academics() {
       />
 
       {dialogConfig && (
-        <FormDialog
-          open={!!dialog}
-          onOpenChange={(open) => !open && setDialog(null)}
-          title={dialogConfig.title}
-          description={dialogConfig.description}
-          fields={dialogConfig.fields}
-          initialValues={dialogConfig.initialValues}
-          submitLabel={dialog && "row" in dialog && dialog.row ? "Save Changes" : "Create"}
-          onSubmit={dialogConfig.onSubmit}
-          onDelete={dialogConfig.onDelete}
-        />
+        <Dialog open={!!dialog} onOpenChange={closeDialog}>
+          <DialogContent className="sm:max-w-[440px]" showCloseButton={!dialogPending}>
+            <DialogHeader>
+              <DialogTitle>{dialogConfig.title}</DialogTitle>
+              <DialogDescription>{dialogConfig.description}</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3.5 py-2 text-sm">
+              {dialogConfig.fields.map((field) => (
+                <div key={field.name} className="grid grid-cols-4 items-center gap-3">
+                  <Label htmlFor={`academic-${field.name}`} className="text-right text-xs">{field.label}</Label>
+                  {field.type === "select" ? (
+                    <select id={`academic-${field.name}`} value={dialogValues[field.name] ?? ""}
+                      disabled={dialogPending || field.disabled}
+                      onChange={(event) => setDialogValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                      className="col-span-3 flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-xs disabled:opacity-60">
+                      {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                  ) : (
+                    <Input id={`academic-${field.name}`} type={field.type ?? "text"}
+                      value={dialogValues[field.name] ?? ""} disabled={dialogPending || field.disabled}
+                      placeholder={field.placeholder}
+                      onChange={(event) => setDialogValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                      className="col-span-3 h-8 text-xs" />
+                  )}
+                </div>
+              ))}
+              {dialogError && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">{dialogError}</div>}
+            </div>
+            <DialogFooter className="gap-2 sm:gap-0">
+              {dialogConfig.onDelete && <Button type="button" variant="destructive" size="sm" className="mr-auto"
+                disabled={dialogPending} onClick={() => void deleteDialogRow()}><Trash2 size={14} className="mr-1" />Delete</Button>}
+              <Button type="button" variant="outline" size="sm" disabled={dialogPending} onClick={() => closeDialog(false)}>Cancel</Button>
+              <Button type="button" size="sm" disabled={dialogPending} onClick={() => void submitDialog()}>
+                {dialogPending ? "Saving…" : dialog && "row" in dialog && dialog.row ? "Save Changes" : "Create"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

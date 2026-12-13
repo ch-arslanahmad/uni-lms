@@ -9,7 +9,7 @@ import { Building2, BookOpen, Upload, Users } from "lucide-react";
 
 // Icons live here, not in models.ts (models stays icon-free)
 const quickActions: QuickAction[] = [
-  { label: "Courses", icon: BookOpen, href: "/admin/academics?tab=courses" },
+  { label: "Subjects", icon: BookOpen, href: "/admin/academics?tab=courses" },
   { label: "Departments", icon: Building2, href: "/admin/academics?tab=departments" },
   { label: "All Users", icon: Users, href: "/admin/users" },
   { label: "Import & Export", icon: Upload, href: "/admin/data-transfer" },
@@ -19,7 +19,7 @@ const quickActions: QuickAction[] = [
 const departmentColumns: Column<DepartmentRow>[] = [
   { key: "code", label: "Department Code" },
   { key: "name", label: "Department" },
-  { key: "courses", label: "Total Courses" },
+  { key: "courses", label: "Total Subjects" },
   { key: "teachers", label: "Teachers" },
   { key: "students", label: "Students" },
 ];
@@ -31,7 +31,7 @@ function AdminDashboard() {
 
   const stats: StatCardInfo[] = [
     { value: departments.length, label: "Departments", href: "/admin/academics?tab=departments" },
-    { value: store.subjects.length, label: "Courses", href: "/admin/academics?tab=courses" },
+    { value: store.subjects.length, label: "Subjects", href: "/admin/academics?tab=courses" },
     { value: teacherRows(store).length, label: "Teachers", href: "/admin/teachers" },
     { value: studentRows(store).length, label: "Students", href: "/admin/students" },
   ];

@@ -3,7 +3,7 @@ import FilterSelect from "../../components/FilterSelect";
 import { SearchInput } from "../../components/SearchInput";
 import { SimpleTable, type Column } from "../../components/SimpleTable";
 import { Button } from "../../components/ui/button";
-import { Upload } from "lucide-react";
+import { Trash2, Upload } from "lucide-react";
 import { useMemo, useState } from "react";
 import { NavLink, Link } from "react-router-dom";
 import {
@@ -12,6 +12,7 @@ import {
   UserFilters,
   UserSearchKeys,
 } from "../../components/userTableConfig";
+import { deleteUser, useAdminStore } from "../../lib/adminStore";
 
 export { type TableFilter, UserColumns, UserFilters, UserSearchKeys };
 
@@ -63,7 +64,9 @@ function UsersPage<T extends object>({
   searchKeys: (keyof T & string)[];
   filters: TableFilter<T>[];
 }) {
+  const { apiError } = useAdminStore();
   const [search, setSearch] = useState("");
+  const [pendingUserId, setPendingUserId] = useState<number | null>(null);
 
   // One selected value per filter field; absent means "all".
   // a record used to store field value (department) and stored value in it (CS, EE, etc.) for filtering the table data.
@@ -87,8 +90,43 @@ function UsersPage<T extends object>({
     );
   }, [data, filters, searchKeys, search, selected]);
 
+  const tableColumns = useMemo<Column<T>[]>(() => [
+    ...columns,
+    {
+      key: "id" as keyof T & string,
+      id: "account-action",
+      label: "",
+      sortable: false,
+      render: (row) => {
+        const user = row as T & { id: number; disabled?: boolean };
+        return user.disabled ? (
+          <span className="text-xs text-muted-foreground">Disabled</span>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Delete user ${user.id}`}
+            disabled={pendingUserId === user.id}
+            onClick={async (event) => {
+              event.stopPropagation();
+              if (!window.confirm("Permanently delete this user account? Related records may prevent deletion.")) return;
+              setPendingUserId(user.id);
+              await deleteUser(user.id);
+              setPendingUserId(null);
+            }}
+            className="text-destructive hover:text-destructive"
+          >
+            <Trash2 size={15} />
+          </Button>
+        );
+      },
+    },
+  ], [columns, pendingUserId]);
+
   return (
     <div className="flex flex-col min-h-screen p-4">
+      {apiError && <div role="alert" className="mb-3 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{apiError}</div>}
       <div className="flex items-center justify-between pb-2 mb-4 border-b">
         <h1 className="text-2xl font-bold">{title}</h1>
         <div className="flex gap-2">
@@ -149,7 +187,7 @@ function UsersPage<T extends object>({
           </Button>
         </Link>
       </div>
-      <SimpleTable columns={columns} data={rows} paginated={true} />
+      <SimpleTable columns={tableColumns} data={rows} paginated={true} />
     </div>
   );
 }
