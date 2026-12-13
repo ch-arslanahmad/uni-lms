@@ -66,7 +66,7 @@ async function loadClassDetail(sectionId: number): Promise<TeacherClassDetailDat
 const id = (value: number) => String(value);
 
 async function allForSections<T>(sections: BackendSection[], load: (sectionId: number) => Promise<T[]>): Promise<T[]> {
-  const groups = await Promise.all(sections.map((section) => load(section.sectionId)));
+  const groups = await Promise.all(sections.map((section) => load(section.sectionId).catch(() => [])));
   return groups.flat();
 }
 
@@ -83,12 +83,12 @@ export async function loadTeacherSnapshot(): Promise<TeacherSnapshot> {
   ]);
 
   const [submissions, attempts, assessmentQuestions] = await Promise.all([
-    Promise.all(assignments.map((assignment) => teacherApi.listSubmissions(assignment.assignmentId))).then((groups) => groups.flat()),
-    Promise.all(assessments.map((assessment) => teacherApi.listAttempts(assessment.assessmentId))).then((groups) => groups.flat()),
-    Promise.all(assessments.map((assessment) => teacherApi.listAssessmentQuestions(assessment.assessmentId))).then((groups) => groups.flat()),
+    Promise.all(assignments.map((assignment) => teacherApi.listSubmissions(assignment.assignmentId).catch(() => []))).then((groups) => groups.flat()),
+    Promise.all(assessments.map((assessment) => teacherApi.listAttempts(assessment.assessmentId).catch(() => []))).then((groups) => groups.flat()),
+    Promise.all(assessments.map((assessment) => teacherApi.listAssessmentQuestions(assessment.assessmentId).catch(() => []))).then((groups) => groups.flat()),
   ]);
-  const answers = await Promise.all(attempts.map((attempt) => teacherApi.listAssessmentAnswers(attempt.assessmentAttemptId))).then((groups) => groups.flat());
-  const options = await Promise.all(assessmentQuestions.map((question) => teacherApi.listAssessmentOptions(question.assessmentQuestionId))).then((groups) => groups.flat());
+  const answers = await Promise.all(attempts.map((attempt) => teacherApi.listAssessmentAnswers(attempt.assessmentAttemptId).catch(() => []))).then((groups) => groups.flat());
+  const options = await Promise.all(assessmentQuestions.map((question) => teacherApi.listAssessmentOptions(question.assessmentQuestionId).catch(() => []))).then((groups) => groups.flat());
   const sectionById = new Map(sections.map((section) => [section.sectionId, section]));
   const optionsByQuestion = new Map<number, BackendOption[]>();
   options.forEach((option) => optionsByQuestion.set(option.assessmentQuestionId, [...(optionsByQuestion.get(option.assessmentQuestionId) ?? []), option]));
