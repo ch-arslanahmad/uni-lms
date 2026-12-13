@@ -3,6 +3,7 @@
 # Runs on every commit. Blocks if:
 #   1. Frontend lint or type-check fails (when frontend code or build inputs are staged).
 #   2. Backend fails to compile (when backend code or build inputs are staged).
+#   3. Backend API pytest suite fails (when backend code or backend/scripts/api is staged).
 
 set -e
 
@@ -42,6 +43,23 @@ if [ -n "$staged_backend" ]; then
   echo "  › Backend compile passed"
 else
   echo "  ✓  no backend changes to check"
+fi
+
+#  Backend API pytest checks
+staged_api_tests=$(git diff --cached --name-only | grep -E '^backend/scripts/api/' || true)
+if [ -n "$staged_backend" ] || [ -n "$staged_api_tests" ]; then
+  if [ -d "$backendPath/scripts/api" ]; then
+    echo "  › Running backend API pytest…"
+    if ! pytest "$backendPath/scripts/api"; then
+      echo ""
+      echo "  ERROR: backend API pytest failed. Commit aborted."
+      echo "  Fix the errors above, or bypass with: git commit --no-verify"
+      exit 1
+    fi
+    echo "  › Backend API pytest passed"
+  fi
+else
+  echo "  ✓  no backend API test changes to check"
 fi
 
 echo "  ✔  pre-commit passed"
