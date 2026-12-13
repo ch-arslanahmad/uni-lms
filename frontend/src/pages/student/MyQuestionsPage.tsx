@@ -69,7 +69,7 @@ function MyQuestionsPage() {
         question: `${row.title}: ${row.body}`,
         askedAt: row.createdAt,
         contextType: row.assignmentId || row.assessmentId ? "event" : "course",
-        contextLabel: section?.subjectCode ?? section?.sectionCode ?? "Course",
+        contextLabel: section?.subjectCode ?? section?.sectionCode ?? "Subject",
         contextTo: target,
         status: "open",
         visibility: row.visibility,
@@ -109,7 +109,7 @@ function MyQuestionsPage() {
           <p className="text-muted-foreground">{questionsQuery.error}</p><Button variant="outline" onClick={questionsQuery.retry}>Try again</Button>
         </CardContent></Card>
       ) : rows.length === 0 ? (
-        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No questions yet. Ask your instructor from a course, assignment, or assessment page.</CardContent></Card>
+        <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No questions yet. Ask your instructor from a subject, assignment, or assessment page.</CardContent></Card>
       ) : (
         <div className="space-y-2">
           {rows.map((question) => {
@@ -121,7 +121,7 @@ function MyQuestionsPage() {
                 <button type="button" className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/50" onClick={() => void openQuestion(question)} aria-expanded={open}>
                   <div className="min-w-0 space-y-1">
                     <p className="font-medium">{unread && <span className="mr-2 inline-block size-2 rounded-full bg-blue-500 align-middle" aria-hidden="true" />}{question.question}</p>
-                    <p className="text-xs text-muted-foreground">{question.contextType === "event" ? "Assessment" : "Course"}: {question.contextLabel} · {question.visibility === "public" ? "Public" : "Private"}</p>
+                    <p className="text-xs text-muted-foreground">{question.contextType === "event" ? "Assessment" : "Subject"}: {question.contextLabel} · {question.visibility === "public" ? "Public" : "Private"}</p>
                   </div>
                   <StatusBadge status={status} unread={unread} />
                 </button>
@@ -129,7 +129,7 @@ function MyQuestionsPage() {
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">Your question · {question.askedAt}</p>
                     <p className="mt-1">{question.question}</p>
-                    <Link to={question.contextTo} className="mt-1 inline-block text-xs text-blue-600 hover:underline">Open {question.contextType === "event" ? "assessment" : "course"}</Link>
+                    <Link to={question.contextTo} className="mt-1 inline-block text-xs text-blue-600 hover:underline">Open {question.contextType === "event" ? "assessment" : "subject"}</Link>
                   </div>
                   <div>
                     <p className="text-xs font-medium text-muted-foreground">Teacher response</p>

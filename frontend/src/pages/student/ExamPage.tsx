@@ -96,7 +96,7 @@ function ExamPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <Breadcrumbs items={[
-        { label: "My courses", to: "/student/courses" },
+        { label: "My subjects", to: "/student/courses" },
         { label: section.subjectCode ?? section.sectionCode, to: `/student/courses/${section.sectionId}` },
         { label },
       ]} />
@@ -116,7 +116,7 @@ function ExamPage() {
       <Card>
         <CardHeader><CardTitle>Exam details</CardTitle></CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <p><span className="font-medium">Course:</span> {section.subjectTitle ?? section.subjectCode ?? section.sectionCode}</p>
+          <p><span className="font-medium">Subject:</span> {section.subjectTitle ?? section.subjectCode ?? section.sectionCode}</p>
           <p><span className="font-medium">Type:</span> {label}</p>
           <p><span className="font-medium">Maximum marks:</span> {assessment.maxMarks}</p>
           <p className="text-muted-foreground">This is a paper-based examination. No online attempt or file submission is required.</p>

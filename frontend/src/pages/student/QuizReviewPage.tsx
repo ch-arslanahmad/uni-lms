@@ -75,7 +75,7 @@ function BackendQuizReviewPage({ assessmentId }: { assessmentId: number }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: assessment.title, to: `/student/quizzes/${assessmentId}` }, { label: "Review" }]} />
+      <Breadcrumbs items={[{ label: "My subjects", to: "/student/courses" }, { label: assessment.title, to: `/student/quizzes/${assessmentId}` }, { label: "Review" }]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{assessment.title} - Results</h1>
@@ -139,7 +139,7 @@ function LegacyQuizReviewPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: quiz.title, to: `/student/quizzes/${quiz.id}` }, { label: "Review" }]} />
+      <Breadcrumbs items={[{ label: "My subjects", to: "/student/courses" }, { label: quiz.title, to: `/student/quizzes/${quiz.id}` }, { label: "Review" }]} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">{quiz.title} - Results</h1>

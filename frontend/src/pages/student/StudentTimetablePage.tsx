@@ -12,7 +12,7 @@ export default function StudentTimetablePage() {
     const subjects: SubjectRow[] = sections.map((section) => ({
       id: section.subjectId ?? section.sectionId,
       code: section.subjectCode ?? String(section.sectionId),
-      title: section.subjectTitle ?? "Course",
+      title: section.subjectTitle ?? "Subject",
       departmentCode: "",
       creditHours: 0,
     }));
@@ -21,7 +21,7 @@ export default function StudentTimetablePage() {
       return {
         id: row.slotId,
         sectionCode: section?.sectionCode ?? `Section ${row.sectionId}`,
-        subjectCode: section?.subjectCode ?? String(section?.sectionId ?? "Course"),
+        subjectCode: section?.subjectCode ?? String(section?.sectionId ?? "Subject"),
         teacherName: section?.teacherName ?? "Instructor",
         room: row.room ?? "",
         dayOfWeek: `${row.dayOfWeek.slice(0, 1).toUpperCase()}${row.dayOfWeek.slice(1)}` as ScheduleSlot["dayOfWeek"],

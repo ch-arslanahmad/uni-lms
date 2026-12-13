@@ -20,7 +20,7 @@ interface DatesheetRow {
 
 const columns: Column<DatesheetRow>[] = [
   { key: "examType", label: "Exam", render: (entry) => entry.examType === "midterm" ? "Midterm" : "Final" },
-  { key: "subjectCode", label: "Course" },
+  { key: "subjectCode", label: "Subject" },
   { key: "subjectTitle", label: "Title" },
   { key: "examDate", label: "Date" },
   { key: "dayOfWeek", label: "Day" },
@@ -36,7 +36,7 @@ export default function DatesheetPage({ standalone = false }: { standalone?: boo
     return rows.map((row): DatesheetRow => ({
       ...row,
       subjectCode: row.subjectCode || sectionMap.get(row.sectionId)?.subjectCode || "—",
-      subjectTitle: row.subjectTitle || sectionMap.get(row.sectionId)?.subjectTitle || "Course",
+      subjectTitle: row.subjectTitle || sectionMap.get(row.sectionId)?.subjectTitle || "Subject",
       classCode: row.classCode || sectionMap.get(row.sectionId)?.sectionCode || String(row.sectionId),
     }));
   });

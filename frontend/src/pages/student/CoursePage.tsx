@@ -21,7 +21,7 @@ function CoursePage() {
   const [askOpen, setAskOpen] = useState(params.get("ask") === "1");
   const [courseNote, setCourseNote] = useState("");
   const course = useApiQuery(async () => {
-    if (sectionId === null) throw new Error("Course not found.");
+    if (sectionId === null) throw new Error("Subject not found.");
     const [section, announcements, materials, timetable, assignments, assessments, results] = await Promise.all([
       studentApi.getSection(sectionId),
       studentApi.listAnnouncements(sectionId),
@@ -46,23 +46,23 @@ function CoursePage() {
   const grade = gradeRows[0];
   const toTime = (time: string) => time.slice(0, 5);
 
-  if (sectionId === null) return <ErrorState message="This course link is not valid. Open a course from My Courses." onRetry={() => {}} />;
-  if (course.loading) return <LoadingState label="Loading course information…" />;
-  if (course.error || !course.data) return <ErrorState message={course.error ?? "Course data could not be loaded."} onRetry={course.retry} />;
+  if (sectionId === null) return <ErrorState message="This subject link is not valid. Open a subject from My Subjects." onRetry={() => {}} />;
+  if (course.loading) return <LoadingState label="Loading subject information…" />;
+  if (course.error || !course.data) return <ErrorState message={course.error ?? "Subject data could not be loaded."} onRetry={course.retry} />;
 
   const { section, announcements, materials, timetable, assignments, assessments } = course.data;
   const contextTo = `/student/courses/${sectionId}`;
   const tabs = [
-    { label: "Course", value: "course", to: contextTo },
+    { label: "Subject", value: "course", to: contextTo },
     { label: "Grades", value: "grades", to: `${contextTo}?view=grades` },
   ];
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-      <Breadcrumbs items={[{ label: "My courses", to: "/student/courses" }, { label: `${section.subjectCode ?? "Course"} · ${section.sectionCode}` }]} />
+      <Breadcrumbs items={[{ label: "My subjects", to: "/student/courses" }, { label: `${section.subjectCode ?? "Subject"} · ${section.sectionCode}` }]} />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{section.subjectCode ?? "Course"} — {section.subjectTitle ?? "Course details"}</h1>
+          <h1 className="text-2xl font-bold">{section.subjectCode ?? "Subject"} — {section.subjectTitle ?? "Subject details"}</h1>
           <p className="text-sm text-muted-foreground">{section.sectionCode} · {section.termName ?? "Term"} · {section.programCode ?? "Program"}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => setAskOpen((value) => !value)}><MessageCircleQuestion className="size-4" /> Ask instructor</Button>
@@ -75,7 +75,7 @@ function CoursePage() {
         onNoteChange={setCourseNote}
         onCancel={() => setAskOpen(false)}
         onSend={(text, visibility) => {
-          saveQuestion({ contextType: "course", contextLabel: `${section.subjectCode ?? "Course"} · ${section.sectionCode}`, contextTo, question: text, visibility });
+          saveQuestion({ contextType: "course", contextLabel: `${section.subjectCode ?? "Subject"} · ${section.sectionCode}`, contextTo, question: text, visibility });
           setCourseNote("");
         }}
         questions={questions.filter((question) => question.contextTo === contextTo)}
@@ -88,11 +88,11 @@ function CoursePage() {
       {view === "grades" ? (
         grade ? (
           <div className="grid gap-4 sm:grid-cols-3">
-            <Card><CardHeader><CardTitle className="text-sm">Course result</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.coursePercent.toFixed(2)}%</CardContent></Card>
+            <Card><CardHeader><CardTitle className="text-sm">Subject result</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.coursePercent.toFixed(2)}%</CardContent></Card>
             <Card><CardHeader><CardTitle className="text-sm">Grade</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.gradeLetter}</CardContent></Card>
             <Card><CardHeader><CardTitle className="text-sm">Grade points</CardTitle></CardHeader><CardContent className="text-2xl font-bold">{grade.gradePoints.toFixed(2)}</CardContent></Card>
           </div>
-        ) : <Card><CardHeader><CardTitle>Results not published</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">Grades for this course appear after the section results are published.</CardContent></Card>
+        ) : <Card><CardHeader><CardTitle>Results not published</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">Grades for this subject appear after the section results are published.</CardContent></Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
@@ -120,9 +120,9 @@ function CoursePage() {
             </CardContent>
           </Card>
           <Card className="lg:col-span-2">
-            <CardHeader><CardTitle>Course materials</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Subject materials</CardTitle></CardHeader>
             <CardContent className="flex flex-wrap gap-3">
-              {materials.length === 0 ? <p className="text-sm text-muted-foreground">No course materials yet.</p> : materials.map((item) => item.fileId
+              {materials.length === 0 ? <p className="text-sm text-muted-foreground">No subject materials yet.</p> : materials.map((item) => item.fileId
                 ? <a key={item.materialId} href={`/api/files/${item.fileId}`} className="rounded-lg border px-3 py-2 text-sm hover:bg-muted">{item.name} · Download</a>
                 : item.externalUrl
                   ? <a key={item.materialId} href={item.externalUrl} target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-2 text-sm hover:bg-muted">{item.name} · Open link</a>
