@@ -3,8 +3,10 @@ import { useOutletContext } from "react-router-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import { LoadingState, ErrorState } from "../../components/AsyncStates";
 import type { TeacherContext } from "../../components/teacher/TeacherLayout";
-import { teacherSections, type TeacherAssessment, type TeacherEvent } from "../../api";
+import type { TeacherAssessment, TeacherEvent } from "../../api";
+import { teacherApi, type TeacherSectionRecord, type TeacherTimetableSlot } from "../../api/teacher";
 
 type SectionFilter = "all" | number;
 
@@ -61,42 +63,45 @@ function hasClockTime(s: string) {
   return /[T ]\d{1,2}:\d{2}/.test(s);
 }
 
-function sectionShortLabel(sectionId: number) {
-  const sec = teacherSections.find((s) => s.id === sectionId);
-  return sec ? sec.section.code : "?";
+function sectionShortLabel(sectionId: number, sections: TeacherSectionRecord[]) {
+  return sections.find((section) => section.sectionId === sectionId)?.sectionCode ?? "?";
 }
 
-function sectionFullLabel(sectionId: number) {
-  const sec = teacherSections.find((s) => s.id === sectionId);
-  return sec ? `${sec.section.subjectCode}-${sec.section.code}` : "Unknown section";
+function sectionFullLabel(sectionId: number, sections: TeacherSectionRecord[]) {
+  const section = sections.find((item) => item.sectionId === sectionId);
+  return section ? `${section.subjectCode ?? "Subject"}-${section.sectionCode}` : "Unknown section";
 }
 
-function recurringEventsForDate(date: Date, sectionFilter: SectionFilter): CalendarEvent[] {
+function recurringEventsForDate(date: Date, sectionFilter: SectionFilter, slots: TeacherTimetableSlot[], sections: TeacherSectionRecord[]): CalendarEvent[] {
   const dayName = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][date.getDay()].slice(0, 3).toLowerCase();
-  return teacherSections
-    .filter((s) => sectionFilter === "all" || s.id === sectionFilter)
-    .filter((s) => s.schedule.toLowerCase().includes(dayName))
-    .map((s) => {
-      const time = s.schedule.split(" ")[1] ?? "";
-      const [start, end] = time.split("-");
-      const timeLabel = start && end ? `${start}–${end}` : time || "Time not set";
+  const dateKey = ymd(date);
+  return slots
+    .filter((slot) => sectionFilter === "all" || slot.sectionId === sectionFilter)
+    .filter((slot) => slot.dayOfWeek.toLowerCase().startsWith(dayName))
+    .filter((slot) => dateKey >= slot.effectiveFrom && (!slot.effectiveUntil || dateKey <= slot.effectiveUntil))
+    .map((slot) => {
+      const section = sections.find((item) => item.sectionId === slot.sectionId);
+      const start = slot.startTime.slice(0, 5);
+      const end = slot.endTime.slice(0, 5);
+      const timeLabel = `${start}–${end}`;
       return {
-        id: `slot-${s.id}-${ymd(date)}`,
+        id: `slot-${slot.slotId}-${dateKey}`,
         kind: "class" as const,
-        title: "Class",
-        sectionId: s.id,
-        sectionLabel: s.section.code,
-        date: ymd(date),
+        title: section?.subjectTitle ?? "Class",
+        sectionId: slot.sectionId,
+        sectionLabel: section?.sectionCode ?? "?",
+        date: dateKey,
         timeLabel,
-        hasTime: !!(start && end),
+        hasTime: true,
+        room: slot.room ?? undefined,
         typeLabel: "Class",
         editable: false,
-        detailTitle: `${s.section.subjectCode}-${s.section.code} Class`,
+        detailTitle: `${section?.subjectCode ?? "Class"}-${section?.sectionCode ?? "?"}`,
       };
     });
 }
 
-function assessmentToEvent(a: TeacherAssessment): CalendarEvent | null {
+function assessmentToEvent(a: TeacherAssessment, sections: TeacherSectionRecord[]): CalendarEvent | null {
   const raw = a.dueAt || a.openAt;
   const d = parseDate(raw);
   if (!d) return null;
@@ -106,7 +111,7 @@ function assessmentToEvent(a: TeacherAssessment): CalendarEvent | null {
     kind: "exam-project",
     title: a.title,
     sectionId: a.sectionId,
-    sectionLabel: sectionShortLabel(a.sectionId),
+    sectionLabel: sectionShortLabel(a.sectionId, sections),
     date: ymd(d),
     timeLabel: hasTime ? fmtTime(raw) : "Time not set",
     hasTime,
@@ -117,7 +122,7 @@ function assessmentToEvent(a: TeacherAssessment): CalendarEvent | null {
   };
 }
 
-function makeupToEvent(e: TeacherEvent): CalendarEvent | null {
+function makeupToEvent(e: TeacherEvent, sections: TeacherSectionRecord[]): CalendarEvent | null {
   const d = parseDate(e.startAt);
   if (!d) return null;
   const hasStart = hasClockTime(e.startAt);
@@ -127,7 +132,7 @@ function makeupToEvent(e: TeacherEvent): CalendarEvent | null {
     kind: "makeup-class",
     title: e.title,
     sectionId: e.sectionId,
-    sectionLabel: sectionShortLabel(e.sectionId),
+    sectionLabel: sectionShortLabel(e.sectionId, sections),
     date: ymd(d),
     timeLabel: hasStart && hasEnd ? `${fmtTime(e.startAt)}–${fmtTime(e.endAt)}` : hasStart ? fmtTime(e.startAt) : "Time not set",
     hasTime: hasStart,
@@ -146,10 +151,12 @@ function EventChip({
   ev,
   onOpen,
   compact,
+  sections,
 }: {
   ev: CalendarEvent;
   onOpen: (ev: CalendarEvent) => void;
   compact?: boolean;
+  sections: TeacherSectionRecord[];
 }) {
   const isClass = ev.kind === "class" || ev.kind === "makeup-class";
   const base = isClass
@@ -159,7 +166,7 @@ function EventChip({
     return (
       <div
         className={`w-full rounded-sm px-1.5 py-1 text-left text-[11px] leading-tight ${base}`}
-        title={`${ev.detailTitle} · ${sectionFullLabel(ev.sectionId)}`}
+        title={`${ev.detailTitle} · ${sectionFullLabel(ev.sectionId, sections)}`}
       >
         <span className="block truncate">
           {ev.hasTime ? ev.timeLabel : "Time not set"} · {ev.sectionLabel}
@@ -173,7 +180,7 @@ function EventChip({
       type="button"
       onClick={(e) => { e.stopPropagation(); onOpen(ev); }}
       className={`w-full rounded-sm px-1.5 py-1 text-left text-[11px] leading-tight ${base} hover:bg-emerald-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/20`}
-      title={`${ev.detailTitle} · ${sectionFullLabel(ev.sectionId)}`}
+      title={`${ev.detailTitle} · ${sectionFullLabel(ev.sectionId, sections)}`}
     >
       <span className="block truncate font-medium text-emerald-950">{ev.title}</span>
       <span className="block truncate text-emerald-800/80">
@@ -184,7 +191,7 @@ function EventChip({
   );
 }
 
-function DetailPanel({ ev, onClose }: { ev: CalendarEvent; onClose: () => void }) {
+function DetailPanel({ ev, onClose, sections }: { ev: CalendarEvent; onClose: () => void; sections: TeacherSectionRecord[] }) {
   const panelRef = useRef<HTMLElement>(null);
   useEffect(() => {
     panelRef.current?.focus();
@@ -223,7 +230,7 @@ function DetailPanel({ ev, onClose }: { ev: CalendarEvent; onClose: () => void }
         <div className="space-y-4 px-6 py-5 text-sm">
           <div>
             <p className="text-xs text-slate-400">Section</p>
-            <p className="mt-0.5 text-slate-800">{sectionFullLabel(ev.sectionId)}</p>
+            <p className="mt-0.5 text-slate-800">{sectionFullLabel(ev.sectionId, sections)}</p>
           </div>
           <div>
             <p className="text-xs text-slate-400">Date</p>
@@ -256,12 +263,31 @@ function DetailPanel({ ev, onClose }: { ev: CalendarEvent; onClose: () => void }
 
 function TeacherTimetable() {
   const { events, assessments } = useOutletContext<TeacherContext>();
-  const [cursor, setCursor] = useState(() => new Date(2026, 10, 1));
+  const [sections, setSections] = useState<TeacherSectionRecord[]>([]);
+  const [slots, setSlots] = useState<TeacherTimetableSlot[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(() => { const now = new Date(); return new Date(now.getFullYear(), now.getMonth(), 1); });
   const [sectionFilter, setSectionFilter] = useState<SectionFilter>("all");
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
-  const [focusedDay, setFocusedDay] = useState<string>(() => ymd(new Date(2026, 10, 1)));
+  const [focusedDay, setFocusedDay] = useState<string>(() => ymd(new Date()));
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const cellRefs = useRef<Record<string, HTMLTableCellElement | null>>({});
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([teacherApi.listSections(), teacherApi.listTimetable()])
+      .then(([sectionData, timetableData]) => {
+        if (!active) return;
+        setSections(sectionData);
+        setSlots(timetableData);
+      })
+      .catch((reason: unknown) => {
+        if (active) setError(reason instanceof Error ? reason.message : "Could not load your timetable.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -270,8 +296,8 @@ function TeacherTimetable() {
   const todayKey = ymd(new Date());
 
   const sectionOptions = useMemo(
-    () => teacherSections.map((s) => ({ id: s.id, label: `${s.section.subjectCode}-${s.section.code}` })),
-    [],
+    () => sections.map((section) => ({ id: section.sectionId, label: `${section.subjectCode ?? "Subject"}-${section.sectionCode}` })),
+    [sections],
   );
 
   const eventsByDay = useMemo(() => {
@@ -279,17 +305,17 @@ function TeacherTimetable() {
     for (const cell of cells) {
       const key = ymd(cell.date);
       const items: CalendarEvent[] = [];
-      items.push(...recurringEventsForDate(cell.date, sectionFilter));
+      items.push(...recurringEventsForDate(cell.date, sectionFilter, slots, sections));
       for (const a of assessments) {
         if (sectionFilter !== "all" && a.sectionId !== sectionFilter) continue;
-        if (!teacherSections.some((s) => s.id === a.sectionId)) continue;
-        const ev = assessmentToEvent(a);
+        if (!sections.some((section) => section.sectionId === a.sectionId)) continue;
+        const ev = assessmentToEvent(a, sections);
         if (ev && ev.date === key) items.push(ev);
       }
       for (const e of events) {
         if (sectionFilter !== "all" && e.sectionId !== sectionFilter) continue;
-        if (!teacherSections.some((s) => s.id === e.sectionId)) continue;
-        const ev = makeupToEvent(e);
+        if (!sections.some((section) => section.sectionId === e.sectionId)) continue;
+        const ev = makeupToEvent(e, sections);
         if (ev && ev.date === key) items.push(ev);
       }
       items.sort((a, b) => {
@@ -301,7 +327,7 @@ function TeacherTimetable() {
       map.set(key, items);
     }
     return map;
-  }, [cells, assessments, events, sectionFilter]);
+  }, [cells, assessments, events, sectionFilter, slots, sections]);
 
   useEffect(() => {
     const exists = cells.some((c) => ymd(c.date) === focusedDay);
@@ -344,6 +370,16 @@ function TeacherTimetable() {
       .map((c) => ({ key: ymd(c.date), date: c.date, items: eventsByDay.get(ymd(c.date)) ?? [] }))
       .filter((d) => d.items.length > 0);
   }, [cells, eventsByDay]);
+
+  if (loading) return <LoadingState label="Loading timetable…" />;
+  if (error) return <ErrorState message={error} onRetry={() => {
+    setLoading(true);
+    setError(null);
+    Promise.all([teacherApi.listSections(), teacherApi.listTimetable()])
+      .then(([sectionData, timetableData]) => { setSections(sectionData); setSlots(timetableData); })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "Could not load your timetable."))
+      .finally(() => setLoading(false));
+  }} />;
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
@@ -461,7 +497,7 @@ function TeacherTimetable() {
                       </div>
                       <div className="space-y-1">
                         {visible.map((ev) => (
-                          <EventChip key={eventKey(ev)} ev={ev} onOpen={setSelected} />
+                          <EventChip key={eventKey(ev)} ev={ev} onOpen={setSelected} sections={sections} />
                         ))}
                         {overflow > 0 && (
                           <button
@@ -502,7 +538,7 @@ function TeacherTimetable() {
               </h2>
               <div className="space-y-2 border-t border-slate-100 pt-2">
                 {day.items.map((ev) => (
-                  <EventChip key={eventKey(ev)} ev={ev} onOpen={setSelected} />
+                  <EventChip key={eventKey(ev)} ev={ev} onOpen={setSelected} sections={sections} />
                 ))}
               </div>
             </section>
@@ -510,7 +546,7 @@ function TeacherTimetable() {
         )}
       </div>
 
-      {selected && <DetailPanel ev={selected} onClose={() => setSelected(null)} />}
+      {selected && <DetailPanel ev={selected} onClose={() => setSelected(null)} sections={sections} />}
     </div>
   );
 }

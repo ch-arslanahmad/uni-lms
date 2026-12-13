@@ -16,13 +16,14 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { Textarea } from "../../components/ui/textarea";
 import type { TeacherContext } from "../../components/teacher/TeacherLayout";
+import { teacherApi } from "../../api/teacher";
+import { http } from "../../api/http";
 import {
   AssessmentAnswers,
   AssessmentReference,
   AttachmentCard,
 } from "../../components/teacher/AssessmentEvidence";
 import {
-  autoGradeMcqAnswers,
   calculateAttemptTotal,
   currentTeacherName,
   isMcqAssessment,
@@ -113,12 +114,12 @@ type GradingDrawerProps = {
   attempt?: AssessmentAttempt;
   answers: AssessmentAnswer[];
   onClose: () => void;
-  onSave: (draft: GradeDraft) => void;
+  onSave: (draft: GradeDraft) => Promise<void>;
+  saving: boolean;
   onWrittenMark: (questionId: string, marks: number | null) => void;
-  onAutoGradeMcq: () => void;
 };
 
-function GradingDrawer({ row, questions, attempt, answers, onClose, onSave, onWrittenMark, onAutoGradeMcq }: GradingDrawerProps) {
+function GradingDrawer({ row, questions, attempt, answers, onClose, onSave, saving, onWrittenMark }: GradingDrawerProps) {
   const [marks, setMarks] = useState(row.marks != null ? String(row.marks) : "");
   const [vivaMarks, setVivaMarks] = useState(() => {
     const current = isProjectAssessment(row.assessment) ? attempt?.viva?.marks : row.viva?.marks;
@@ -156,8 +157,10 @@ function GradingDrawer({ row, questions, attempt, answers, onClose, onSave, onWr
         return;
       }
     }
-    onAutoGradeMcq();
-    onSave({ marks: score, feedback: feedback.trim(), publish, vivaMarks: vivaValue });
+    setError("");
+    void onSave({ marks: score, feedback: feedback.trim(), publish, vivaMarks: vivaValue }).catch((cause: unknown) => {
+      setError(cause instanceof Error ? cause.message : "Unable to save the grade.");
+    });
   }
 
   return (
@@ -287,20 +290,20 @@ function GradingDrawer({ row, questions, attempt, answers, onClose, onSave, onWr
             </div>
             <div className="flex flex-wrap gap-2">
               {row.locked ? (
-                <Button size="sm" onClick={() => handleSave(true)}>
+                <Button size="sm" onClick={() => handleSave(true)} disabled={saving}>
                   Save correction
                 </Button>
               ) : (
                 <>
-                  <Button size="sm" variant="outline" onClick={() => handleSave(false)}>
+                  <Button size="sm" variant="outline" onClick={() => handleSave(false)} disabled={saving}>
                     Save draft
                   </Button>
-                  <Button size="sm" onClick={() => handleSave(true)}>
+                  <Button size="sm" onClick={() => handleSave(true)} disabled={saving}>
                     Publish &amp; lock
                   </Button>
                 </>
               )}
-              <Button size="sm" variant="ghost" onClick={onClose}>
+              <Button size="sm" variant="ghost" onClick={onClose} disabled={saving}>
                 Cancel
               </Button>
             </div>
@@ -337,6 +340,7 @@ function GradingPage() {
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_OPTIONS)[number]>("All statuses");
   const [query, setQuery] = useState("");
   const [drawerRow, setDrawerRow] = useState<Row | null>(null);
+  const [saving, setSaving] = useState(false);
   const triggerRef = useRef<HTMLTableRowElement | null>(null);
 
   const courseAssessments = useMemo(
@@ -409,58 +413,50 @@ function GradingPage() {
     setDrawerRow(row);
   }
 
-  function saveGrade({ marks, feedback, publish, vivaMarks }: GradeDraft) {
-    if (!drawerRow) return;
+  async function saveGrade({ marks, feedback, publish, vivaMarks }: GradeDraft) {
+    if (!drawerRow || saving) return;
     const examiner = currentTeacherName();
     const conductedAt = nowTimestamp();
-    const isProject = drawerRow.assessment.kind === "project";
+    setSaving(true);
+    try {
+      const attempt = latestAttemptFor(assessmentAttempts, drawerRow.assessmentId, drawerRow.studentId);
+      const answers = attempt ? assessmentAnswers.filter((answer) => answer.attemptId === attempt.id) : [];
+      if (drawerRow.assessment.itemType === "assessment" && !attempt) {
+        throw new Error("No assessment attempt is available to grade.");
+      }
+      if (drawerRow.assessment.itemType === "assessment" && attempt) {
+        const writtenQuestions = assessmentQuestions.filter((question) => question.assessmentId === drawerRow.assessmentId && question.type !== "mcq");
+        for (const question of writtenQuestions) {
+          const answer = answers.find((item) => item.questionId === question.id);
+          if (answer?.marksAwarded == null) continue;
+          await http.put(`/api/attempts/${attempt.id}/answers/${question.id}/mark`, { marksAwarded: answer.marksAwarded });
+        }
+        if (vivaMarks != null) {
+          await http.put(`/api/attempts/${attempt.id}/viva`, {
+            status: "conducted", marksAwarded: vivaMarks, conductedAt,
+            room: drawerRow.assessment.physicalRoom ?? null, comment: feedback || null,
+          });
+        }
+      }
+      const grade = drawerRow.assessment.itemType === "assessment"
+        ? await teacherApi.gradeAttempt(Number(attempt!.id), { marksAwarded: marks, feedback })
+        : await teacherApi.gradeSubmission(Number(drawerRow.id), { marksAwarded: marks, feedback });
+      if (publish) await http.post(`/api/grades/${grade.gradeId}/publish`);
 
-    setSubmissions((previous) =>
-      previous.map((submission) => {
-        if (submission.id !== drawerRow.id) return submission;
-        const viva = !isProject && vivaMarks != null
-          ? {
-              ...submission.viva,
-              examiner,
-              conductedAt,
-              marks: vivaMarks,
-              room: submission.viva?.room ?? drawerRow.assessment.physicalRoom,
-            }
-          : submission.viva;
-        return {
-          ...submission,
-          marks,
-          feedback: feedback || undefined,
-          status: publish ? "locked" : "graded",
-          updatedBy: examiner,
-          updatedAt: conductedAt,
-          viva,
-        };
-      }),
-    );
-
-    if (isProject && vivaMarks != null) {
-      setAssessmentAttempts((previous) => {
-        const match = (attempt: AssessmentAttempt) =>
-          attempt.assessmentId === drawerRow.assessmentId && attempt.studentId === drawerRow.studentId;
-        const viva = {
-          examiner,
-          conductedAt,
-          marks: vivaMarks,
-          comment: previous.find(match)?.viva?.comment,
-        };
-        return previous.some(match)
-          ? previous.map((attempt) => match(attempt) ? { ...attempt, viva } : attempt)
-          : [...previous, {
-              id: `att-${drawerRow.assessmentId}-${drawerRow.studentId}`,
-              assessmentId: drawerRow.assessmentId,
-              studentId: drawerRow.studentId,
-              submittedAt: conductedAt,
-              viva,
-            }];
-      });
+      setSubmissions((previous) => previous.map((submission) => submission.id === drawerRow.id ? {
+        ...submission, marks: grade.marksAwarded, feedback: grade.feedback ?? undefined,
+        status: publish ? "locked" : "graded", updatedBy: examiner,
+        updatedAt: conductedAt,
+      } : submission));
+      if (attempt && vivaMarks != null) {
+        setAssessmentAttempts((previous) => previous.map((item) => item.id === attempt.id
+          ? { ...item, viva: { examiner, conductedAt, marks: vivaMarks, comment: feedback || undefined } }
+          : item));
+      }
+      closeDrawer();
+    } finally {
+      setSaving(false);
     }
-    closeDrawer();
   }
 
   const drawerQuestions = drawerRow
@@ -482,13 +478,6 @@ function GradingPage() {
     ));
   }
 
-  function autoGradeMcq() {
-    setAssessmentAnswers((previous) => previous.map((answer) => {
-      const question = drawerQuestions.find((item) => item.id === answer.questionId);
-      return question?.type === "mcq" ? autoGradeMcqAnswers([question], [answer])[0] : answer;
-    }));
-  }
-
   return (
     <div className="mx-auto max-w-6xl px-6 py-10">
       <div className="flex flex-wrap items-start justify-between gap-6">
@@ -501,11 +490,11 @@ function GradingPage() {
         <div className="flex flex-col items-start gap-1.5">
           <span className="flex items-center gap-1.5 text-xs text-slate-500">
             <BookOpen aria-hidden="true" className="size-3.5" />
-            Course
+            Subject
           </span>
           <Select value={String(courseId)} onValueChange={(value) => value && setCourseId(Number(value))}>
             <SelectTrigger className="h-9 w-64 rounded-lg border-slate-200 bg-white">
-              <SelectValue>{selectedCourse ? courseLabel(selectedCourse) : "Course"}</SelectValue>
+              <SelectValue>{selectedCourse ? courseLabel(selectedCourse) : "Subject"}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {teacherSections.map((section) => (
@@ -702,7 +691,7 @@ function GradingPage() {
           onClose={closeDrawer}
           onSave={saveGrade}
           onWrittenMark={setWrittenMark}
-          onAutoGradeMcq={autoGradeMcq}
+          saving={saving}
         />
       )}
     </div>

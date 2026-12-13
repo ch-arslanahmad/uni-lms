@@ -10,7 +10,6 @@ import { Textarea } from "../../components/ui/textarea";
 import type { TeacherContext } from "../../components/teacher/TeacherLayout";
 import { AssessmentAnswers, AssessmentReference, AttachmentCard } from "../../components/teacher/AssessmentEvidence";
 import {
-  autoGradeMcqAnswers,
   calculateAttemptTotal,
   currentTeacherName,
   isMcqAssessment,
@@ -20,9 +19,10 @@ import {
   requiresViva,
   teacherSections,
   vivaCapFor,
-  type AssessmentAttempt,
 } from "../../api";
 import { students } from "../../models";
+import { teacherApi } from "../../api/teacher";
+import { http } from "../../api/http";
 
 function SubmissionDetailPage() {
   const { studentRef, assessmentRef } = useParams();
@@ -56,6 +56,7 @@ function SubmissionDetailPage() {
   const [extReason, setExtReason] = useState(sub?.extensionReason ?? "");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
   const autoTotal = calculateAttemptTotal(questions, answers);
   const hasMcq = questions.some((question) => question.type === "mcq");
 
@@ -66,13 +67,6 @@ function SubmissionDetailPage() {
         ? { ...answer, marksAwarded: value ?? undefined }
         : answer,
     ));
-  }
-
-  function autoGradeMcq() {
-    setAssessmentAnswers((previous) => previous.map((answer) => {
-      const question = questions.find((item) => item.id === answer.questionId);
-      return question?.type === "mcq" ? autoGradeMcqAnswers([question], [answer])[0] : answer;
-    }));
   }
 
   const canGrade = useMemo(() => sub && sub.status !== "not-submitted", [sub]);
@@ -111,53 +105,56 @@ function SubmissionDetailPage() {
     return { score, viva: vivaValue };
   }
 
-  function persistGrade(publish: boolean, correction: boolean) {
+  async function persistGrade(publish: boolean, correction: boolean) {
+    if (saving) return;
+    setMsg("");
     const values = readGrade();
     if (!values) return;
     const examiner = currentTeacherName();
     const conductedAt = nowTimestamp();
-    autoGradeMcq();
-    setMsg(correction
-      ? "Grade corrected. Current grade updated; latest updater/timestamp stored (no history)."
-      : publish ? "Grade published and submission locked." : "Draft grade saved.");
-    setSubmissions((prev) => prev.map((x) => x.id === activeSub.id ? {
-      ...x,
-      marks: values.score,
-      feedback: feedback.trim(),
-      status: publish ? "locked" : "graded",
-      updatedBy: examiner,
-      updatedAt: conductedAt,
-      viva: !isProject && values.viva != null
-        ? {
-            ...x.viva,
-            examiner,
-            conductedAt,
-            marks: values.viva,
-            room: x.viva?.room ?? activeAct.physicalRoom,
-          }
-        : x.viva,
-    } : x));
+    setSaving(true);
+    setErr("");
+    setMsg("");
+    try {
+      if (activeAct.itemType === "assessment" && attempt) {
+        const writtenQuestions = questions.filter((question) => question.type !== "mcq");
+        for (const question of writtenQuestions) {
+          const answer = answers.find((item) => item.questionId === question.id);
+          if (answer?.marksAwarded == null) continue;
+          await http.put(`/api/attempts/${attempt.id}/answers/${question.id}/mark`, { marksAwarded: answer.marksAwarded });
+        }
+        if (values.viva != null) {
+          await http.put(`/api/attempts/${attempt.id}/viva`, {
+            status: "conducted", marksAwarded: values.viva, conductedAt,
+            room: activeAct.physicalRoom ?? null, comment: feedback.trim() || null,
+          });
+        }
+      }
+      if (activeAct.itemType === "assessment" && !attempt) {
+        throw new Error("No assessment attempt is available to grade.");
+      }
+      const grade = activeAct.itemType === "assessment"
+        ? await teacherApi.gradeAttempt(Number(attempt!.id), { marksAwarded: values.score, feedback: feedback.trim() })
+        : await teacherApi.gradeSubmission(Number(activeSub.id), { marksAwarded: values.score, feedback: feedback.trim() });
+      if (publish) await http.post(`/api/grades/${grade.gradeId}/publish`);
 
-    if (isProject && values.viva != null) {
-      setAssessmentAttempts((previous) => {
-        const match = (attempt: AssessmentAttempt) =>
-          attempt.assessmentId === activeAct.id && attempt.studentId === activeSub.studentId;
-        const viva = {
-          examiner,
-          conductedAt,
-          marks: values.viva!,
-          comment: previous.find(match)?.viva?.comment,
-        };
-        return previous.some(match)
-          ? previous.map((attempt) => match(attempt) ? { ...attempt, viva } : attempt)
-          : [...previous, {
-              id: `att-${activeAct.id}-${activeSub.studentId}`,
-              assessmentId: activeAct.id,
-              studentId: activeSub.studentId,
-              submittedAt: conductedAt,
-              viva,
-            }];
-      });
+      setSubmissions((prev) => prev.map((x) => x.id === activeSub.id ? {
+        ...x, marks: grade.marksAwarded, feedback: grade.feedback ?? undefined,
+        status: publish ? "locked" : "graded", updatedBy: examiner, updatedAt: conductedAt,
+        viva: values.viva != null && !isProject
+          ? { ...x.viva, examiner, conductedAt, marks: values.viva, room: x.viva?.room ?? activeAct.physicalRoom }
+          : x.viva,
+      } : x));
+      if (attempt && isProject && values.viva != null) {
+        setAssessmentAttempts((previous) => previous.map((item) => item.id === attempt.id
+          ? { ...item, viva: { examiner, conductedAt, marks: values.viva!, comment: feedback.trim() || undefined } }
+          : item));
+      }
+      setMsg(correction ? "Grade correction saved." : publish ? "Grade published." : "Grade saved.");
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : "Unable to save the grade.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -167,12 +164,25 @@ function SubmissionDetailPage() {
   function saveCorrection() {
     persistGrade(true, true);
   }
-  function grantExtension() {
+  async function grantExtension() {
+    setMsg("");
     if (!extDate) { setErr("Extension date is required."); return; }
     if (!extReason.trim()) { setErr("Extension reason is required."); return; }
     if (extDate <= act!.dueAt) { setErr("Extension must be after the original due date."); return; }
-    setErr(""); setMsg("Extension granted.");
-    setSubmissions((prev) => prev.map((x) => x.id === sub!.id ? { ...x, extensionDueAt: extDate, extensionReason: extReason.trim() } : x));
+    if (activeAct.itemType !== "assignment") { setErr("Deadline extensions are available for assignments only."); return; }
+    setSaving(true); setErr(""); setMsg("");
+    try {
+      const extendedUntil = new Date(`${extDate}T23:59:59`).toISOString();
+      await http.post(`/api/assignments/${activeAct.id}/deadline-extensions`, {
+        studentId: activeSub.studentId, extendedUntil, reason: extReason.trim(),
+      });
+      setSubmissions((prev) => prev.map((x) => x.id === activeSub.id ? { ...x, extensionDueAt: extDate, extensionReason: extReason.trim() } : x));
+      setMsg("Deadline extension approved.");
+    } catch (cause) {
+      setErr(cause instanceof Error ? cause.message : "Unable to approve the extension.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -223,9 +233,9 @@ function SubmissionDetailPage() {
           {msg && <p className="text-xs text-emerald-600">{msg}</p>}
           <div className="flex flex-wrap gap-2">
             {sub.status !== "locked" ? <>
-              <Button size="sm" variant="outline" onClick={() => saveGrade(false)} disabled={!canGrade}>Save draft</Button>
-              <Button size="sm" onClick={() => saveGrade(true)} disabled={!canGrade}>Publish & lock</Button>
-            </> : <Button size="sm" onClick={saveCorrection}>Save correction</Button>}
+              <Button size="sm" variant="outline" onClick={() => saveGrade(false)} disabled={!canGrade || saving}>Save draft</Button>
+              <Button size="sm" onClick={() => saveGrade(true)} disabled={!canGrade || saving}>Publish & lock</Button>
+            </> : <Button size="sm" onClick={saveCorrection} disabled={saving}>Save correction</Button>}
           </div>
           <p className="text-xs text-muted-foreground">Publishing locks the submission. Corrections update the current grade and latest updater/timestamp only.</p>
         </CardContent></Card>
@@ -234,7 +244,7 @@ function SubmissionDetailPage() {
       <Card><CardHeader><CardTitle className="text-base">Grant extension</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">
         <div className="space-y-1"><Label>New deadline</Label><Input type="date" value={extDate} onChange={e=>setExtDate(e.target.value)} /></div>
         <div className="space-y-1 md:col-span-2"><Label>Reason (required)</Label><Textarea value={extReason} onChange={e=>setExtReason(e.target.value)} /></div>
-        <div><Button size="sm" variant="outline" onClick={grantExtension}>Grant extension</Button></div>
+        <div><Button size="sm" variant="outline" onClick={grantExtension} disabled={saving || activeAct.itemType !== "assignment"}>Grant extension</Button></div>
       </CardContent></Card>
 
       <div><Link to="/teacher/grading" className="text-sm text-blue-600 hover:underline">Back to grading queue</Link></div>

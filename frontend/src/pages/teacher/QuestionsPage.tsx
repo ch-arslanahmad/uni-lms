@@ -5,7 +5,7 @@ import { Field, FieldLabel } from "../../components/ui/field";
 import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import type { TeacherContext } from "../../components/teacher/TeacherLayout";
 import { teacherApi } from "../../api/teacher";
-import { nowTimestamp, teacherSections } from "../../api";
+import { teacherSections } from "../../api";
 import { students } from "../../models";
 
 type StatusFilter = "All" | "open" | "answered" | "resolved";
@@ -32,6 +32,7 @@ function QuestionsPage() {
   const [status, setStatus] = useState<StatusFilter>("open");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [replyingId, setReplyingId] = useState<string | null>(null);
+  const [replyError, setReplyError] = useState<string | null>(null);
 
   const counts = useMemo(() => {
     const buckets = questions.reduce((acc, q) => {
@@ -65,32 +66,23 @@ function QuestionsPage() {
 
   async function sendReply(id: string) {
     const answer = (drafts[id] ?? "").trim();
-    if (!answer) return;
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === id && !q.answer ? { ...q, answer, answeredAt: nowTimestamp() } : q,
-      ),
-    );
-    setDrafts((d) => ({ ...d, [id]: "" }));
-    setReplyingId(null);
+    if (!answer || replyingId !== id) return;
+    setReplyError(null);
     const numericId = Number(id);
-    if (Number.isFinite(numericId)) {
-      try {
-        await teacherApi.replyQuestion(numericId, { reply: answer });
-      } catch {
-        // keep optimistic UI if backend id differs
-      }
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+      setReplyError("This question does not have a valid server ID; the reply was not sent.");
+      return;
     }
-  }
-
-  function resolveQuestion(id: string) {
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === id && q.answer && q.status !== "resolved"
-          ? { ...q, status: "resolved", resolvedAt: nowTimestamp() }
-          : q,
-      ),
-    );
+    try {
+      const saved = await teacherApi.replyQuestion(numericId, { reply: answer });
+      setQuestions((prev) => prev.map((q) => q.id === id
+        ? { ...q, answer: saved.body, answeredAt: saved.createdAt, status: "resolved" }
+        : q));
+      setDrafts((d) => ({ ...d, [id]: "" }));
+      setReplyingId(null);
+    } catch (error) {
+      setReplyError(error instanceof Error ? error.message : "The reply could not be saved. Please try again.");
+    }
   }
 
   return (
@@ -142,6 +134,8 @@ function QuestionsPage() {
         </div>
       </div>
 
+      {replyError && <p role="alert" className="mt-4 text-sm text-destructive">{replyError}</p>}
+
       <ul className="mt-8 divide-y divide-slate-100 border-t border-slate-100">
         {filtered.length === 0 ? (
           <li className="py-16 text-center text-sm text-slate-500">No questions in this view.</li>
@@ -187,14 +181,6 @@ function QuestionsPage() {
                       </div>
                     )}
 
-                    {bucket === "answered" && (
-                      <div className="mt-3 flex justify-end">
-                        <Button size="sm" variant="ghost" onClick={() => resolveQuestion(q.id)}>
-                          Mark resolved
-                        </Button>
-                      </div>
-                    )}
-
                     {bucket === "open" && !isReplying && (
                       <div className="mt-3 flex justify-end">
                         <Button size="sm" variant="ghost" onClick={() => startReply(q.id)}>
@@ -217,8 +203,8 @@ function QuestionsPage() {
                           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
                         />
                         <div className="flex gap-2">
-                          <Button size="sm" onClick={() => sendReply(q.id)}>
-                            Send
+                          <Button size="sm" onClick={() => void sendReply(q.id)} disabled={drafts[q.id]?.trim() === ""}>
+                            Send reply
                           </Button>
                           <Button size="sm" variant="ghost" onClick={() => cancelReply(q.id)}>
                             Cancel
