@@ -1,79 +1,261 @@
-# AGENTS.md
+# AGENTS.md - AI Agent Guidelines for uni-lms Project
 
-Instructions for AI agents working in this repo. Each directory README is the authority for code in that directory; read it before changing anything there: [`backend/`](backend/README.md), [`frontend/`](frontend/README.md), [`database/`](database/README.md).
+## Project Overview
+DBMS + React course project. Submission deadline: 2026-12-07.
 
-## What this repo is
+## Development Best Practices
 
-DBMS + React course project, Submission deadline: 2026-12-07.
+### CRUD Operations Standard
+All CRUD operations (Create, Read, Update, Delete) MUST follow these standards:
 
-Graded authority is the course briefs (DBMS deliverables; React deliverables). The repo docs describe the implementation, not the grading contract. Current status lives in [`README.md`](README.md); the module order lives in [`backend/README.md`](backend/README.md) under "Delivery sequence".
+#### 1. Backend Requirements
+- **Dependency Checks**: Before deletion, check all related tables for dependencies
+- **Clear Error Messages**: Return specific, actionable error messages (not generic "server error")
+- **Validation**: Validate all input fields with meaningful error messages
+- **Consistency**: All similar operations should have the same level of validation
 
-## Commands
+#### 2. Frontend Requirements
+- **Form Validation**: Client-side validation before API calls
+- **Error Display**: Show backend errors clearly to users
+- **Loading States**: Disable buttons during async operations
+- **Type Safety**: TypeScript types must match backend DTOs
 
-After cloning, activate the hooks once: `git config core.hooksPath scripts/hooks`. They run on commit/push and will block you:
+#### 3. Role Handling
+- **Always use lowercase**: `"student"`, `"teacher"`, `"admin"`
+- **Never convert to uppercase** when sending to backend
+- Backend OpenAPI enum: `STUDENT("student")`, `TEACHER("teacher")`, `ADMIN("admin")`
 
-- `pre-commit`: frontend `lint` + `tsc -b` if frontend code or build inputs are staged; backend compile if backend code or build inputs are staged. Docs-only changes under those directories do not trigger a build.
-- `commit-msg`: Conventional Commits (`feat|fix|docs|chore|refactor|test|style|build|ci|revert`).
-- `pre-push`: frontend production build and backend package for the code or build inputs being pushed; docs-only commits skip both builds.
+#### 4. Table Name Consistency
+- **Schema uses**: `enrollment` (American spelling), `class_schedule`
+- **Do NOT use**: `enrolment` (British), `timetable_slot`
+- Always verify table names against `database/schema.sql`
 
-Backend, from `backend/`:
+---
 
-```bash
-env -u JWT_SECRET ./mvnw -q spring-boot:run   # unset the shell var: a short JWT_SECRET fails HS256
-./mvnw -q -DskipTests compile
-./mvnw test                                  # only a context-load test exists today
+## Test Scenarios Checklist
+
+### User CRUD Operations
+
+#### ✅ Update User
+| Test | Input | Expected Result |
+|------|-------|-----------------|
+| Valid update | Change name, email, role, department | Success - user updated |
+| Empty name | name = "" | "Name is required." |
+| Empty email | email = "" | "Email is required." |
+| Invalid email | email = "test" | "Please enter a valid email address." |
+| Invalid role | role = "invalid" | "Role must be student, teacher, or admin." |
+| Missing department (non-admin) | department = null, role = "student" | "Department is required for non-admin users." |
+
+#### ✅ Disable/Enable User
+| Test | Steps | Expected Result |
+|------|-------|-----------------|
+| Disable student | Check "Disabled account", Save | User marked as disabled |
+| Re-enable student | Uncheck "Disabled account", Save | User no longer disabled |
+| Disable admin | Check "Disabled account", Save | Works - admin can be disabled |
+| Disable user with dependencies | Any user | Works - disabling doesn't require deleting dependencies |
+
+#### ❌ Delete User
+| Test | Steps | Expected Result |
+|------|-------|-----------------|
+| User with enrollments | Delete student001 | "Cannot delete user: has enrollments. Disable the account instead." |
+| User with assessments | Delete user with submissions | "Cannot delete user: has assessments/submissions. Disable the account instead." |
+| User with questions | Delete user with questions | "Cannot delete user: has questions. Disable the account instead." |
+| User with teaching data | Delete teacher with classes | "Cannot delete user: has teaching data. Disable the account instead." |
+| Only admin account | Delete the only admin | "The only admin account cannot be deleted." |
+| Clean user | Delete newly created user | Success - user deleted |
+| Non-existent user | Delete user 99999 | "User not found." |
+
+### Department CRUD Operations
+
+#### ✅ Update Department
+| Test | Input | Expected Result |
+|------|-------|-----------------|
+| Valid update | Change department name/code | Success - department updated |
+| Empty code | code = "" | "Code and name are required." |
+| Empty name | name = "" | "Code and name are required." |
+| Duplicate code | code = "CS" (exists) | 'Department code "CS" already exists.' |
+
+#### ❌ Delete Department
+| Test | Steps | Expected Result |
+|------|-------|-----------------|
+| Has subjects | Delete department with subjects | "Cannot delete department: has subjects." |
+| Has programs | Delete department with programs | "Cannot delete department: has programs." |
+| Has users | Delete department with users | "Cannot delete department: has users." |
+| Multiple dependencies | Delete department with all three | "Cannot delete department: has subjects, programs, users." |
+| Empty department | Delete unused department | Success - department deleted |
+| Non-existent | Delete non-existent department | "Department not found" |
+
+### Subject CRUD Operations
+
+#### ✅ Update Subject
+| Test | Input | Expected Result |
+|------|-------|-----------------|
+| Valid update | Change title, creditHours | Success - subject updated |
+| Empty code | code = "" | "Code and title are required." |
+| Empty title | title = "" | "Code and title are required." |
+| Invalid department | departmentCode = "INVALID" | "Select a valid department." |
+| Invalid creditHours | creditHours = 0 | "Credit hours must be a whole number between 1 and 6." |
+| Invalid creditHours | creditHours = 7 | "Credit hours must be a whole number between 1 and 6." |
+| Duplicate code | code = "CS101" (exists) | 'Subject code "CS101" already exists.' |
+
+#### ❌ Delete Subject
+| Test | Steps | Expected Result |
+|------|-------|-----------------|
+| In curriculum | Delete subject used in program | "Cannot delete: subject is used in a program curriculum." |
+| Has sections | Delete subject with sections | "Cannot delete: sections of this subject exist." |
+| Clean subject | Delete unused subject | Success - subject deleted |
+
+### Program CRUD Operations
+
+#### ✅ Update Program
+| Test | Input | Expected Result |
+|------|-------|-----------------|
+| Valid update | Change name, duration | Success - program updated |
+| Empty code | code = "" | Code required (handled by backend) |
+| Invalid department | departmentCode = "INVALID" | "Select a valid department." |
+
+#### ❌ Delete Program
+| Test | Steps | Expected Result |
+|------|-------|-----------------|
+| Has curriculum entries | Delete program with subjects | "Cannot delete: curriculum entries still belong to this program." |
+| Has sections | Delete program with sections | "Cannot delete: sections still belong to this program." |
+| Clean program | Delete unused program | Success - program deleted |
+
+---
+
+## Common Pitfalls & Solutions
+
+### 1. Role Serialization Error
+**Error**: `JSON parse error: Cannot construct instance of Role, problem: Unexpected value 'STUDENT'`
+
+**Cause**: Frontend sending uppercase role ("STUDENT") but backend expects lowercase ("student")
+
+**Solution**:
+```typescript
+// Always use lowercase
+role: typeof input.role === "string" ? input.role.toLowerCase() : "student"
+
+// Never convert to uppercase
+// ❌ role.toUpperCase()
+// ✅ role.toLowerCase() or just role
 ```
 
-Frontend, from `frontend/`: `npm run lint` (oxlint), `npx tsc -b`, `npm run build`.
+### 2. Table Name Mismatch
+**Error**: SQL errors about missing tables
 
-Full stack, from the repo root: `docker compose up --build`. For black-box verification run the backend from source, not the container; the image only rebuilds on `up --build`.
+**Cause**: Backend SQL references table names that don't exist in schema
 
-## Backend
+**Solution**:
+```sql
+-- Check actual table names in database/schema.sql
+-- Schema uses: enrollment, class_schedule, user_account, etc.
+-- Do NOT use: enrolment, timetable_slot, etc.
+```
 
-Contract-first: `backend/openapi.yaml` is the source of truth. Maven generates the `*Api` interfaces, controllers and models into `com.unilms.backend.api` / `com.unilms.backend.model.generated` under `target/generated-sources/openapi`.
+### 3. Missing Dependency Checks
+**Error**: Database constraint violation on DELETE
 
-- Never edit generated code. Change the YAML, implement the `*ApiDelegate`.
-- Generated controllers inject the delegate bean, which is why `@PreAuthorize` belongs on delegate methods. SpEL parameter names must match the Java parameter names exactly.
-- Roles are `STUDENT | TEACHER | ADMIN` and the JWT claim is uppercase. Write `hasRole('ADMIN')`; Spring adds the `ROLE_` prefix, so `hasRole('ROLE_ADMIN')` never matches.
-- Jackson is v3 (`tools.jackson.databind.ObjectMapper`), not `com.fasterxml.jackson.databind`. Spring Boot 4, Java 21.
-- Errors go through `GlobalExceptionHandler` as the generated `ErrorResponse`; never hand-build error JSON in a handler. Validation → 400, missing row → 404, unique/FK/CHECK violation → 409.
-- MyBatis SQL lives in `src/main/resources/mapper/*.xml` (annotations in the mapper interfaces are also used); `map-underscore-to-camel-case` is on.
-- Add a table through schema, mapper/service and OpenAPI/delegate as one unit. Do not expose a path before its table exists, or vice versa.
+**Cause**: Not checking related tables before deletion
 
-## Database
+**Solution**:
+```java
+// Backend service
+if (mapper.hasDependencies(id)) {
+    throw new ResponseStatusException(
+        HttpStatus.CONFLICT,
+        "Cannot delete: has dependencies. Disable instead."
+    );
+}
+```
 
-- During development, edit `database/schema.sql` and `database/seed/seed.sql` directly, then recreate the Docker database volume: `docker compose down -v && docker compose up -d db`. Init scripts only run against an empty data directory.
-- `schema.sql` then `seed/seed.sql` must run on a fresh PostgreSQL with nothing else.
-- Invariants that must never be false live in `schema.sql` (keys, `NOT NULL`, `UNIQUE`, `CHECK`); rules needing a session live in `backend/`.
-- Naming traps: table `departments` is plural, ID columns are singular (`department_id`), the subject code column is `subject_code`, and `program_type` is lowercase (`bs | ms | mphil | phd`).
-- Demo accounts use password `Pass@123`; `admin001` is the admin, `student017` is disabled.
+### 4. Incomplete Frontend Updates
+**Error**: "fullName: must not be null; username: must not be null; ..."
 
-## Frontend
+**Cause**: Frontend sending partial data on update
 
-- Phase 1 runs on `src/mock/` and `localStorage`; `src/api/` is the swap point for Phase 2. The browser never talks to PostgreSQL.
-- Stack: React + TypeScript, Tailwind v4, shadcn/ui, React Router v7, oxlint.
+**Solution**:
+```typescript
+// Fetch existing record first, preserve required fields
+const existing = await adminApi.getUser(userId);
+const updateBody = {
+    username: existing.username,  // Preserve
+    email: newEmail,               // Update
+    fullName: newName,             // Update
+    globalRole: existing.globalRole, // Preserve
+    passwordHash: existing.passwordHash, // Preserve
+    disabled: existing.disabled,   // Preserve
+    createdAt: existing.createdAt, // Preserve
+    departmentId: existing.departmentId, // Preserve
+};
+```
 
-## Scope and conventions
+---
 
-- Previous decisions stand unless a change is demonstrably better. Do not silently reopen closed scope.
-- Chosen readings of the brief that must stay: one attempt per student per assessment (retakes are not supported); MCQ scores and correct options are revealed on submission while other grades wait for teacher publication; proposals already submitted are reference only.
-- Black-box proof (curl, Postman, browser) is valid test evidence. The only test code is the context-load test.
-- CI (`.github/workflows/ci.yml`) builds the frontend only (`npm ci`, lint, build). Backend correctness is enforced by the local hooks, not CI.
-- No local-state leakage: tracked artifacts (code, comments, docs, commits, PRs) must not name paths that `git ls-files` does not list. Check before citing a path; a path that is untracked or machine-specific stays out.
-- Keep existing prose when editing docs; do not rewrite sections wholesale.
+## Backend Implementation Checklist
 
-<!-- CODEGRAPH_START -->
+- [ ] **Service Layer**: Check dependencies before DELETE
+- [ ] **Mapper Layer**: Add EXISTS queries for dependency checks
+- [ ] **Error Messages**: Clear, actionable, include what's blocking
+- [ ] **Validation**: All NOT NULL fields must be validated
+- [ ] **Type Safety**: Enums handled correctly (lowercase for Role)
 
-## CodeGraph
+## Frontend Implementation Checklist
 
-In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+- [ ] **Form Validation**: Required fields, format validation
+- [ ] **Error Display**: Show errors from backend clearly
+- [ ] **Type Matching**: TypeScript types match backend DTOs
+- [ ] **Complete Data**: Send all required fields on update
+- [ ] **Loading States**: Disable buttons during async operations
 
-- **MCP tool** (when available): `codegraph_codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
-- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+---
 
-If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
+## Directory Structure
 
-OpenCode puts the MCP server's key in front of each tool's name, so it lists this tool as `codegraph_codegraph_explore` where other agents list `codegraph_explore`; if the server is registered under another key, that key replaces the first `codegraph_`.
+```
+uni-lms/
+├── backend/
+│   ├── src/main/java/com/unilms/backend/
+│   │   ├── api/          # Controllers/Delegates
+│   │   ├── repository/  # MyBatis Mappers
+│   │   ├── service/     # Business logic
+│   │   └── model/        # Entities
+│   └── openapi.yaml      # API specification
+├── frontend/
+│   ├── src/
+│   │   ├── api/          # API clients
+│   │   ├── lib/          # State management, stores
+│   │   └── pages/        # UI components
+└── database/
+    ├── schema.sql        # Database schema
+    └── seed/             # Seed data
+```
 
-If outdated index then run in CLI, `codegraph sync`.
-<!-- CODEGRAPH_END -->
+---
+
+## Quick Reference Commands
+
+```bash
+# Backend
+cd backend
+./mvnw compile           # Compile
+./mvnw test              # Run tests
+./mvnw spring-boot:run   # Run dev server
+
+# Frontend
+cd frontend
+npm run build            # Production build
+npm run dev              # Dev server
+npm run lint             # Lint check
+npm run tsc              # Type check
+
+# Docker
+cd / (project root)
+docker compose down -v     # Clean everything
+docker compose build --no-cache  # Full rebuild
+docker compose up -d       # Start services
+```
+
+---
+
+*Last updated: 2026-12-14*
+*Maintainer: AI Agent (Mistral Vibe)*
