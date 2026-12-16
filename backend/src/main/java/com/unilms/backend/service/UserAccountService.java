@@ -103,6 +103,24 @@ public class UserAccountService {
                 "The only admin account cannot be deleted."
             );
         }
+        // Check for dependencies that would prevent deletion
+        StringBuilder blockers = new StringBuilder();
+        if (userAccountMapper.hasEnrollments(userId)) {
+            blockers.append("enrollments, ");
+        }
+        if (userAccountMapper.hasAssessmentsOrSubmissions(userId)) {
+            blockers.append("assessments/submissions, ");
+        }
+        if (userAccountMapper.hasQuestions(userId)) {
+            blockers.append("questions, ");
+        }
+        if (userAccountMapper.hasTeachingData(userId)) {
+            blockers.append("teaching data, ");
+        }
+        if (blockers.length() > 0) {
+            String message = "Cannot delete user: has " + blockers.substring(0, blockers.length() - 2) + ". Disable the account instead.";
+            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
+        }
         if (userAccountMapper.deleteById(userId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }

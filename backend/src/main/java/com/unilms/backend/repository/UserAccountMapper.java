@@ -46,6 +46,19 @@ public interface UserAccountMapper {
     @Select("SELECT EXISTS (SELECT 1 FROM user_account WHERE global_role = 'admin' AND user_id <> #{userId})")
     boolean existsAdminOtherThan(@Param("userId") Long userId);
 
+    // Check for dependencies that prevent deletion
+    @Select("SELECT EXISTS (SELECT 1 FROM enrollment WHERE student_id = #{userId})")
+    boolean hasEnrollments(@Param("userId") Long userId);
+
+    @Select("SELECT (EXISTS (SELECT 1 FROM assessment WHERE created_by = #{userId}) OR EXISTS (SELECT 1 FROM assessment_attempt WHERE student_id = #{userId}) OR EXISTS (SELECT 1 FROM assessment_answer WHERE student_id = #{userId}) OR EXISTS (SELECT 1 FROM assignment_submission WHERE student_id = #{userId}))")
+    boolean hasAssessmentsOrSubmissions(@Param("userId") Long userId);
+
+    @Select("SELECT (EXISTS (SELECT 1 FROM question WHERE student_id = #{userId}) OR EXISTS (SELECT 1 FROM question_reply WHERE author_id = #{userId}))")
+    boolean hasQuestions(@Param("userId") Long userId);
+
+    @Select("SELECT (EXISTS (SELECT 1 FROM teacher_section WHERE teacher_id = #{userId}) OR EXISTS (SELECT 1 FROM grade WHERE graded_by = #{userId}) OR EXISTS (SELECT 1 FROM class_schedule WHERE teacher_id = #{userId}))")
+    boolean hasTeachingData(@Param("userId") Long userId);
+
     @Insert(
         """
         INSERT INTO user_account
@@ -74,7 +87,6 @@ public interface UserAccountMapper {
             email = #{email},
             full_name = #{fullName},
             global_role = #{globalRole},
-            password_hash = #{passwordHash},
             disabled = #{disabled}
         WHERE user_id = #{userId}
         """

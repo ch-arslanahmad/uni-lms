@@ -38,6 +38,21 @@ public class DepartmentService {
     }
 
     public void delete(Long departmentId) {
+        // Check for dependencies that would prevent deletion
+        StringBuilder blockers = new StringBuilder();
+        if (departmentMapper.hasSubjects(departmentId)) {
+            blockers.append("subjects, ");
+        }
+        if (departmentMapper.hasPrograms(departmentId)) {
+            blockers.append("programs, ");
+        }
+        if (departmentMapper.hasUsers(departmentId)) {
+            blockers.append("users, ");
+        }
+        if (blockers.length() > 0) {
+            String message = "Cannot delete department: has " + blockers.substring(0, blockers.length() - 2) + ".";
+            throw new ResponseStatusException(HttpStatus.CONFLICT, message);
+        }
         if (departmentMapper.delete(departmentId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found");
         }

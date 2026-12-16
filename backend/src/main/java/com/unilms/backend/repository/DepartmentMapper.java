@@ -71,4 +71,14 @@ public interface DepartmentMapper {
 
     @Delete("DELETE FROM departments WHERE department_id = #{departmentId}")
     int delete(@Param("departmentId") Long departmentId);
+
+    // Check for dependencies that prevent deletion
+    @Select("SELECT EXISTS (SELECT 1 FROM subject WHERE department_id = #{departmentId})")
+    boolean hasSubjects(@Param("departmentId") Long departmentId);
+
+    @Select("SELECT EXISTS (SELECT 1 FROM program WHERE department_id = #{departmentId})")
+    boolean hasPrograms(@Param("departmentId") Long departmentId);
+
+    @Select("SELECT EXISTS (SELECT 1 FROM user_account WHERE department_id = #{departmentId})")
+    boolean hasUsers(@Param("departmentId") Long departmentId);
 }
