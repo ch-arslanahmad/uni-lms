@@ -18,7 +18,8 @@ export const adminApi = {
   deleteDepartment: (id: number) => http.delete(`/api/departments/${id}`),
 
   // Users
-  listUsers: (role?: string) => http.get<any[]>(role ? `/api/users?globalRole=${encodeURIComponent(role.toUpperCase())}` : "/api/users"),
+  listUsers: (role?: string) => http.get<any[]>(role ? `/api/users?globalRole=${encodeURIComponent(role)}` : "/api/users"),
+  getUser: (id: number) => http.get<any>(`/api/users/${id}`),
   createUser: (body: Record<string, unknown>) => http.post<any>("/api/users", body),
   updateUser: (id: number, body: Record<string, unknown>) => http.put<any>(`/api/users/${id}`, body),
   deleteUser: (id: number) => http.delete(`/api/users/${id}`),

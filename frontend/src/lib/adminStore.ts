@@ -233,6 +233,69 @@ export async function deleteUser(userId: number): Promise<string | null> {
   return runMutation(adminApi.deleteUser(userId));
 }
 
+/** Create or update a user account via the admin API. */
+export async function saveUser(userId: number, input: Record<string, unknown>): Promise<string | null> {
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  const email = typeof input.email === "string" ? input.email.trim() : "";
+  const role = typeof input.role === "string" ? input.role.toLowerCase() : "student";
+  const departmentCode = typeof input.department === "string" ? input.department : null;
+  const disabled = typeof input.disabled === "string" ? input.disabled === "true" : Boolean(input.disabled);
+
+  // Validation
+  if (!name) return "Name is required.";
+  if (!email) return "Email is required.";
+  if (!/^[^@]+@[^@]+\.[^@]+$/.test(email)) return "Please enter a valid email address.";
+  if (!["student", "teacher", "admin"].includes(role)) return "Role must be student, teacher, or admin.";
+
+  if (userId) {
+    // For updates, fetch existing user to preserve required fields
+    let existing: any;
+    try {
+      existing = await adminApi.getUser(userId);
+    } catch (e) {
+      return "User not found.";
+    }
+
+    const departmentId = departmentCode ? state.departments.find((d) => d.code === departmentCode)?.departmentId : existing.departmentId;
+
+    // Default bcrypt hash for Pass@123 - backend UPDATE SQL ignores passwordHash
+    const DEFAULT_HASH = "$2b$10$ayP8bz3YDe/XfqqMYknbwuuk0W/bUUDrMQ.ke1NO5RLAUHrGnlzKy";
+
+    // Construct update body with all required fields
+    // Note: Backend UPDATE SQL ignores passwordHash and createdAt, but OpenAPI requires them
+    const updateBody: Record<string, unknown> = {
+      username: existing.username,
+      email,
+      fullName: name,
+      globalRole: role,
+      passwordHash: existing.passwordHash || DEFAULT_HASH,  // Valid bcrypt hash
+      disabled,
+      createdAt: existing.createdAt || new Date().toISOString(),
+      departmentId,
+    };
+    return runMutation(adminApi.updateUser(userId, updateBody));
+  }
+
+  // For create, we need all required fields
+  const departmentId = departmentCode ? state.departments.find((d) => d.code === departmentCode)?.departmentId : null;
+  if (!departmentId && role !== "admin") return "Department is required for non-admin users.";
+
+  // For new users, generate username from email and use default password hash
+  const username = email.split("@")[0];
+  const newUserBody: Record<string, unknown> = {
+    username,
+    email,
+    fullName: name,
+    globalRole: role,
+    passwordHash: "$2b$10$ayP8bz3YDe/XfqqMYknbwuuk0W/bUUDrMQ.ke1NO5RLAUHrGnlzKy",
+    disabled,
+    createdAt: new Date().toISOString(),
+    departmentId,
+  };
+
+  return runMutation(adminApi.createUser(newUserBody));
+}
+
 /** Publish (or retract) the mid/final datesheet for one semester. */
 export async function setDatesheetPublished(semesterId: number, published: boolean): Promise<string | null> {
   if (!state.academicTerms.some((term) => term.id === semesterId))

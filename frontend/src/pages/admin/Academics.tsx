@@ -495,15 +495,15 @@ export default function Academics() {
               <DialogTitle>{dialogConfig.title}</DialogTitle>
               <DialogDescription>{dialogConfig.description}</DialogDescription>
             </DialogHeader>
-            <div className="grid gap-3.5 py-2 text-sm">
+            <div className="grid gap-4 py-2 text-sm">
               {dialogConfig.fields.map((field) => (
-                <div key={field.name} className="grid grid-cols-4 items-center gap-3">
-                  <Label htmlFor={`academic-${field.name}`} className="text-right text-xs">{field.label}</Label>
+                <div key={field.name} className="grid grid-cols-[100px_1fr] items-center gap-3">
+                  <Label htmlFor={`academic-${field.name}`} className="text-right text-xs font-medium">{field.label}</Label>
                   {field.type === "select" ? (
                     <select id={`academic-${field.name}`} value={dialogValues[field.name] ?? ""}
                       disabled={dialogPending || field.disabled}
                       onChange={(event) => setDialogValues((current) => ({ ...current, [field.name]: event.target.value }))}
-                      className="col-span-3 flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-xs disabled:opacity-60">
+                      className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 py-1 text-xs shadow-xs disabled:opacity-60">
                       {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                     </select>
                   ) : (
@@ -511,7 +511,7 @@ export default function Academics() {
                       value={dialogValues[field.name] ?? ""} disabled={dialogPending || field.disabled}
                       placeholder={field.placeholder}
                       onChange={(event) => setDialogValues((current) => ({ ...current, [field.name]: event.target.value }))}
-                      className="col-span-3 h-8 text-xs" />
+                      className="h-8 text-xs" />
                   )}
                 </div>
               ))}

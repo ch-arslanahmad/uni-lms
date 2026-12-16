@@ -36,6 +36,7 @@ export interface UserRow {
   email: string;
   role: Role;
   department: string;
+  disabled?: boolean;
 }
 
 export interface TeacherRow {
@@ -66,6 +67,7 @@ export interface DepartmentRow {
   courses: number;
   teachers: number;
   students: number;
+  departmentId?: number;
 }
 
 export type ProgramType = "bs" | "ms" | "mphil" | "phd";
